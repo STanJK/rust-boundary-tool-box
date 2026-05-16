@@ -5,7 +5,7 @@
 
 use super::*;
 
-/// 推荐的 NVIDIA 公版驱动主版本。531+ 对 Boundary 社区服更稳。
+/// 推荐的 NVIDIA 公版驱动主版本。高于 531 对 Boundary 社区服更稳。
 const RECOMMENDED_NVIDIA_MAJOR: u16 = 531;
 
 /// 一次系统环境检查的完整结果。
@@ -30,12 +30,12 @@ pub enum NvidiaDriverCheck {
     NotDetected,
     /// 检测失败或驱动版本不可解析。
     Unknown(String),
-    /// 驱动版本达到建议值。
+    /// 驱动版本高于建议值。
     Ok {
         raw_version: String,
         public_version: String,
     },
-    /// 驱动版本低于建议值。
+    /// 驱动版本未高于建议值。
     Outdated {
         raw_version: String,
         public_version: String,
@@ -65,7 +65,8 @@ impl NvidiaPublicVersion {
     }
 
     fn is_recommended(self) -> bool {
-        self.major >= RECOMMENDED_NVIDIA_MAJOR
+        self.major > RECOMMENDED_NVIDIA_MAJOR
+            || (self.major == RECOMMENDED_NVIDIA_MAJOR && self.minor > 0)
     }
 }
 
@@ -262,7 +263,12 @@ mod tests {
     #[test]
     fn classifies_recommended_nvidia_version() {
         assert!(
-            parse_nvidia_public_version("31.0.15.3100")
+            !parse_nvidia_public_version("31.0.15.3100")
+                .unwrap()
+                .is_recommended()
+        );
+        assert!(
+            parse_nvidia_public_version("31.0.15.3161")
                 .unwrap()
                 .is_recommended()
         );

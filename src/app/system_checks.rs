@@ -91,9 +91,9 @@ fn format_nvidia_check(check: &NvidiaDriverCheck, language: i32) -> String {
             ),
             i18n::tr(
                 language,
-                "，符合 531+ 建议",
-                ", meets the 531+ recommendation",
-                "、531+ 推奨を満たしています",
+                "，高于 531 建议",
+                ", above the 531 recommendation",
+                "、531 推奨を上回っています",
             )
         ),
         NvidiaDriverCheck::Outdated { public_version, .. } => format!(
@@ -106,9 +106,9 @@ fn format_nvidia_check(check: &NvidiaDriverCheck, language: i32) -> String {
             ),
             i18n::tr(
                 language,
-                "，低于建议版本 531+，建议更新",
-                ", below the 531+ recommendation; update recommended",
-                "、531+ 推奨未満のため更新推奨",
+                "，未高于建议版本 531，建议更新",
+                ", not above the 531 recommendation; update recommended",
+                "、531 推奨を上回っていないため更新推奨",
             )
         ),
     }
