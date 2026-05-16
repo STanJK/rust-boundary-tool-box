@@ -18,7 +18,7 @@ use super::process::{
 use super::util::hidden_command;
 use super::*;
 
-const RUNTIME_SHUTDOWN_IMAGES: &[&str] = &["ProjectReboundServerWrapper.exe", GAME_EXE];
+const RUNTIME_SHUTDOWN_IMAGES: &[&str] = &["ProjectReboundServerLauncher.exe", GAME_EXE];
 
 impl InstallerCore {
     /// 按启动模式解析所需文件，并集中报告缺失路径。
@@ -33,7 +33,7 @@ impl InstallerCore {
             LaunchMode::Pve => vec![
                 &files.server_dir,
                 &files.node_exe,
-                &files.wrapper_exe,
+                &files.launcher_exe,
                 &files.game_exe,
             ],
         };
@@ -78,7 +78,7 @@ impl InstallerCore {
     pub fn collect_runtime_processes(&self, target_win64: &Path) -> Result<RuntimeSnapshot> {
         let files = launch_files(target_win64);
         let game_exe = path_match_key(&files.game_exe);
-        let wrapper_exe = path_match_key(&files.wrapper_exe);
+        let launcher_exe = path_match_key(&files.launcher_exe);
         let node_exe = path_match_key(&files.node_exe);
         let target_dir = path_match_key(target_win64);
         let game_name = GAME_EXE.to_ascii_lowercase();
@@ -118,8 +118,8 @@ impl InstallerCore {
                     && (launched_from_target || exe_lower.is_empty() || cmd_lower.is_empty()))
             {
                 snapshot.game.push(item);
-            } else if exe_lower == wrapper_exe
-                || (name_lower == "projectreboundserverwrapper.exe" && launched_from_target)
+            } else if exe_lower == launcher_exe
+                || (name_lower == "projectreboundserverlauncher.exe" && launched_from_target)
             {
                 snapshot.wrapper.push(item);
             } else if exe_lower == node_exe || (name_lower == "node.exe" && launched_from_target) {
@@ -398,19 +398,21 @@ impl InstallerCore {
         thread::sleep(Duration::from_secs(5));
 
         self.log(format!(
-            "启动 PVE 服务包装器：{}",
-            files.wrapper_exe.display()
+            "启动 Server Launcher (CLI)：{}",
+            files.launcher_exe.display()
         ));
-        hidden_command(&files.wrapper_exe)
-            .current_dir(target_win64)
+        hidden_command(&files.launcher_exe)
+            .current_dir(target_win64.join("ServerLauncher"))
+            .arg("-cli")
             .spawn()
-            .context("启动 PVE 服务包装器失败")?;
+            .context("启动 Server Launcher 失败")?;
         thread::sleep(Duration::from_secs(2));
 
         self.log(format!("启动 PVE 游戏：{}", files.game_exe.display()));
         Command::new(&files.game_exe)
             .current_dir(target_win64)
             .arg(format!("-LogicServerURL={LOCAL_LOGIC_SERVER_URL}"))
+            .arg("-match=127.0.0.1")
             .spawn()
             .context("启动 PVE 游戏失败")?;
 

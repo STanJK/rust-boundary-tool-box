@@ -15,7 +15,8 @@ impl AppController {
                 .into(),
         );
         let tx = self.tx.clone();
-        thread::spawn(move || match check_latest_release() {
+        let target = self.current_target.clone();
+        thread::spawn(move || match check_latest_release(target.as_deref()) {
             Ok(result) => {
                 let _ = tx.send(AppMessage::UpdateCheckFinished { result, automatic });
             }

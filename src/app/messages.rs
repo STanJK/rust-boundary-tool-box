@@ -91,6 +91,8 @@ impl AppController {
                     ));
                 }
                 AppMessage::UpdateCheckFinished { result, automatic } => {
+                    self.append_log(&format!("[{}] UpdateCheckFinished: is_newer={}, pr_is_newer={}, auto={}",
+                        core::now_text(), result.is_newer, result.pr_is_newer, automatic));
                     self.ui.set_update_checking(false);
                     self.ui.set_update_status_text(
                         update_status_text(&result, self.language()).into(),
@@ -106,11 +108,12 @@ impl AppController {
                     } else {
                         self.tr("检查更新", "Check Updates", "更新を確認")
                     };
-                    if result.is_newer && result.asset_url.is_some() {
+                    let needs_update = result.is_newer && result.asset_url.is_some();
+                    if needs_update || result.pr_is_newer {
                         self.show_confirm_dialog(
                             title,
                             &update_dialog_text(&result, self.language()),
-                            self.tr("立即更新", "Update Now", "今すぐ更新"),
+                            self.tr("安装/更新", "Install / Update", "インストール/更新"),
                             self.tr("稍后", "Later", "後で"),
                             PendingDialogAction::DownloadUpdate { result },
                         );
@@ -1088,11 +1091,11 @@ fn localize_dialog_line(line: &str, language: i32) -> String {
             "UI フォントがすぐに切り替わらない場合は、ツールボックスを再起動してください。",
         )
         .to_string(),
-        "Payload.dll 和 ProjectReboundServerWrapper.exe 已从在线 Nightly Release 更新。" => i18n::tr(
+        "Payload.dll 和 ProjectReboundServerLauncher.exe 已从在线 Nightly Release 更新。" => i18n::tr(
             language,
-            "Payload.dll 和 ProjectReboundServerWrapper.exe 已从在线 Nightly Release 更新。",
-            "Payload.dll and ProjectReboundServerWrapper.exe were updated from the online Nightly Release.",
-            "Payload.dll と ProjectReboundServerWrapper.exe をオンライン Nightly Release から更新しました。",
+            "Payload.dll 和 ProjectReboundServerLauncher.exe 已从在线 Nightly Release 更新。",
+            "Payload.dll and ProjectReboundServerLauncher.exe were updated from the online Nightly Release.",
+            "Payload.dll と ProjectReboundServerLauncher.exe をオンライン Nightly Release から更新しました。",
         )
         .to_string(),
         "PVP 启动完成。" => i18n::tr(language, "PVP 启动完成。", "PVP launch complete.", "PVP 起動完了。").to_string(),

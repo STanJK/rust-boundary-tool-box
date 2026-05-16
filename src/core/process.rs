@@ -372,7 +372,7 @@ pub(crate) fn launch_files(target_win64: &Path) -> LaunchFiles {
     LaunchFiles {
         server_dir: target_win64.join("BoundaryMetaServer-main"),
         node_exe: target_win64.join("nodejs").join("node.exe"),
-        wrapper_exe: target_win64.join("ProjectReboundServerWrapper.exe"),
+        launcher_exe: target_win64.join("ServerLauncher").join("ProjectReboundServerLauncher.exe"),
         game_exe: target_win64.join(GAME_EXE),
     }
 }
