@@ -21,7 +21,6 @@ const RELEASES_API: &str =
 #[derive(Debug, Clone)]
 pub(crate) struct UpdateCheckResult {
     pub(crate) latest_tag: String,
-    pub(crate) release_name: String,
     pub(crate) release_url: String,
     pub(crate) asset_url: Option<String>,
     pub(crate) published_at: String,
@@ -36,7 +35,6 @@ pub(crate) struct UpdateCheckResult {
 #[derive(Debug, Deserialize)]
 struct GitHubRelease {
     tag_name: String,
-    name: Option<String>,
     html_url: String,
     published_at: Option<String>,
     #[serde(default)]
@@ -52,9 +50,7 @@ struct GitHubAsset {
 }
 
 /// 请求 GitHub 最新发布的 Release，并和当前版本比较。
-pub(crate) fn check_latest_release(
-    target_win64: Option<&Path>,
-) -> Result<UpdateCheckResult> {
+pub(crate) fn check_latest_release(target_win64: Option<&Path>) -> Result<UpdateCheckResult> {
     let client = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(12))
         .no_proxy()
@@ -97,15 +93,14 @@ pub(crate) fn check_latest_release(
         .and_then(|dir| std::fs::read_to_string(dir.join("project_rebound_version.txt")).ok())
         .map(|s| s.trim().to_string());
 
-    let pr_is_newer = pr_tag.as_ref().is_some_and(|latest|
-        pr_local.as_ref().is_none_or(|local|
+    let pr_is_newer = pr_tag.as_ref().is_some_and(|latest| {
+        pr_local.as_ref().is_none_or(|local| {
             is_version_newer(&normalize_version(latest), &normalize_version(local))
-        )
-    );
+        })
+    });
 
     Ok(UpdateCheckResult {
         latest_tag: release.tag_name.clone(),
-        release_name: release.name.unwrap_or_else(|| release.tag_name.clone()),
         release_url: release.html_url,
         asset_url,
         published_at: release.published_at.unwrap_or_else(|| "-".to_string()),
@@ -132,9 +127,13 @@ fn fetch_project_rebound_tag(
         .context("ProjectRebound release API returned error")?
         .text()
         .context("reading ProjectRebound release response")?;
-    let release: GitHubRelease = serde_json::from_str(&text)
-        .context("parsing ProjectRebound release info")?;
-    Ok((release.tag_name, release.published_at, Some(release.html_url)))
+    let release: GitHubRelease =
+        serde_json::from_str(&text).context("parsing ProjectRebound release info")?;
+    Ok((
+        release.tag_name,
+        release.published_at,
+        Some(release.html_url),
+    ))
 }
 
 /// 下载最新 release 资产到运行目录；运行目录不可写时落到 installer_tool/downloads。
@@ -514,20 +513,23 @@ pub(crate) fn update_dialog_text(result: &UpdateCheckResult, language: i32) -> S
     let pr_cur = result
         .project_rebound_local_tag
         .as_deref()
-        .map(|tag| format_version_for_display(tag))
-        .unwrap_or_else(|| crate::app::i18n::tr(
-            language,
-            "（未安装）",
-            "(Not installed)",
-            "（未インストール）",
-        ).to_string());
+        .map(format_version_for_display)
+        .unwrap_or_else(|| {
+            crate::app::i18n::tr(
+                language,
+                "（未安装）",
+                "(Not installed)",
+                "（未インストール）",
+            )
+            .to_string()
+        });
     let pr_latest = result
         .project_rebound_tag
         .as_deref()
-        .map(|tag| format_version_for_display(tag))
-        .unwrap_or_else(|| crate::app::i18n::tr(
-            language, "（未知）", "(Unknown)", "（不明）",
-        ).to_string());
+        .map(format_version_for_display)
+        .unwrap_or_else(|| {
+            crate::app::i18n::tr(language, "（未知）", "(Unknown)", "（不明）").to_string()
+        });
     let pr_time = result
         .project_rebound_published_at
         .as_deref()
@@ -548,7 +550,12 @@ pub(crate) fn update_dialog_text(result: &UpdateCheckResult, language: i32) -> S
     );
     let pr_section = format!(
         "{}{}\n{}{} ({})\n{}",
-        crate::app::i18n::tr(language, "社区服版本：", "ProjectRebound: ", "ProjectRebound: "),
+        crate::app::i18n::tr(
+            language,
+            "社区服版本：",
+            "ProjectRebound: ",
+            "ProjectRebound: "
+        ),
         pr_cur,
         crate::app::i18n::tr(language, "社区服最新：", "Latest PR: ", "PR最新: "),
         pr_latest,
@@ -668,7 +675,6 @@ mod tests {
         let releases = vec![
             GitHubRelease {
                 tag_name: "v99.0.0".to_string(),
-                name: None,
                 html_url: "https://example.invalid/draft".to_string(),
                 published_at: None,
                 draft: true,
@@ -676,7 +682,6 @@ mod tests {
             },
             GitHubRelease {
                 tag_name: "beta19.19.85".to_string(),
-                name: None,
                 html_url: "https://example.invalid/release".to_string(),
                 published_at: None,
                 draft: false,

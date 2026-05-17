@@ -100,16 +100,46 @@ pub struct ManagedItem {
 
 /// 工具箱会安装或移除的完整文件/目录集合。
 pub const MANAGED_ITEMS: &[ManagedItem] = &[
-    ManagedItem { name: "nodejs", kind: ItemKind::Dir },
-    ManagedItem { name: BOUNDARY_META_SERVER_DIR_NAME, kind: ItemKind::Dir },
-    ManagedItem { name: "DT_ItemType.json", kind: ItemKind::File },
-    ManagedItem { name: "dxgi.dll", kind: ItemKind::File },
-    ManagedItem { name: "Payload.dll", kind: ItemKind::File },
-    ManagedItem { name: "steam_appid.txt", kind: ItemKind::File },
-    ManagedItem { name: "project_rebound_version.txt", kind: ItemKind::File },
-    ManagedItem { name: "ServerLauncher", kind: ItemKind::Dir },
-    ManagedItem { name: "ServerLauncher/ProjectReboundServerLauncher.exe", kind: ItemKind::File },
-    ManagedItem { name: "ServerLauncher/slint_cpp.dll", kind: ItemKind::File },
+    ManagedItem {
+        name: "nodejs",
+        kind: ItemKind::Dir,
+    },
+    ManagedItem {
+        name: BOUNDARY_META_SERVER_DIR_NAME,
+        kind: ItemKind::Dir,
+    },
+    ManagedItem {
+        name: "DT_ItemType.json",
+        kind: ItemKind::File,
+    },
+    ManagedItem {
+        name: "dxgi.dll",
+        kind: ItemKind::File,
+    },
+    ManagedItem {
+        name: "Payload.dll",
+        kind: ItemKind::File,
+    },
+    ManagedItem {
+        name: "steam_appid.txt",
+        kind: ItemKind::File,
+    },
+    ManagedItem {
+        name: "project_rebound_version.txt",
+        kind: ItemKind::File,
+    },
+    ManagedItem {
+        name: "ServerLauncher",
+        kind: ItemKind::Dir,
+    },
+    ManagedItem {
+        name: "ServerLauncher/ProjectReboundServerLauncher.exe",
+        kind: ItemKind::File,
+    },
+    ManagedItem {
+        name: "ServerLauncher/slint_cpp.dll",
+        kind: ItemKind::File,
+    },
 ];
 
 // 旧 Python/模组包残留。名称固定且范围限定在 Boundary 安装树内，因此可以清理。

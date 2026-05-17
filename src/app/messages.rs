@@ -91,8 +91,6 @@ impl AppController {
                     ));
                 }
                 AppMessage::UpdateCheckFinished { result, automatic } => {
-                    self.append_log(&format!("[{}] UpdateCheckFinished: is_newer={}, pr_is_newer={}, auto={}",
-                        core::now_text(), result.is_newer, result.pr_is_newer, automatic));
                     self.ui.set_update_checking(false);
                     self.ui.set_update_status_text(
                         update_status_text(&result, self.language()).into(),

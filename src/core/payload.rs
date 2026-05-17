@@ -2,22 +2,15 @@
 
 use super::*;
 
-use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::{self, Cursor, Read, Write};
-use std::os::windows::ffi::OsStrExt;
+use std::io::{self, Cursor, Read};
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use uuid::Uuid;
 use walkdir::WalkDir;
-use windows::Win32::Storage::FileSystem::{
-    MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
-};
-use windows::core::PCWSTR;
 use zip::ZipArchive;
 
 use super::filesystem::delete_path;
@@ -108,8 +101,7 @@ pub(crate) fn extract_managed_item(item: &ManagedItem, target_root: &Path) -> Re
 
 /// Extract all files from a zip byte buffer to a target directory.
 pub(crate) fn extract_zip_to_dir(zip_bytes: &[u8], target: &Path) -> Result<()> {
-    let mut archive = ZipArchive::new(Cursor::new(zip_bytes))
-        .context("无法打开 Release.zip")?;
+    let mut archive = ZipArchive::new(Cursor::new(zip_bytes)).context("无法打开 Release.zip")?;
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index)?;
         let name = entry.name().to_string();
@@ -487,154 +479,6 @@ fn check_download_cancel(cancel: Option<&InstallCancelToken>) -> Result<()> {
         bail!("安装已取消");
     }
     Ok(())
-}
-
-/// 预检在线 zip，并把所有必需文件读入内存。
-///
-/// 替换前先把字节保存在内存里，可以防止代理返回 HTML、损坏 zip、
-/// 或 release 缺少文件时留下半安装状态。
-pub(crate) fn read_project_rebound_release_files(
-    source_url: &str,
-    release_zip: &[u8],
-) -> Result<HashMap<String, Vec<u8>>> {
-    if !looks_like_zip(release_zip) {
-        bail!(
-            "ProjectRebound Nightly Release 下载结果不是 zip：{}。这通常是下载代理返回了网页或错误页，请在设置里换一个延迟可用的代理节点，或清空代理后直连。",
-            describe_download_payload(source_url, release_zip)
-        );
-    }
-    let mut archive = ZipArchive::new(Cursor::new(release_zip))
-        .context("无法读取 ProjectRebound Nightly Release 压缩包")?;
-    let mut files = HashMap::new();
-    for item_name in PROJECT_REBOUND_ONLINE_FILES {
-        let bytes = read_project_rebound_release_file(&mut archive, item_name)?;
-        files.insert(item_name.to_string(), bytes);
-    }
-    Ok(files)
-}
-
-fn looks_like_zip(bytes: &[u8]) -> bool {
-    bytes.starts_with(&[b'P', b'K', 0x03, 0x04])
-        || bytes.starts_with(&[b'P', b'K', 0x05, 0x06])
-        || bytes.starts_with(&[b'P', b'K', 0x07, 0x08])
-}
-
-fn describe_download_payload(source_url: &str, bytes: &[u8]) -> String {
-    let head = bytes
-        .iter()
-        .take(16)
-        .map(|byte| format!("{byte:02X}"))
-        .collect::<Vec<_>>()
-        .join(" ");
-    format!(
-        "url={source_url}, length={} bytes, head={head}",
-        bytes.len()
-    )
-}
-
-/// 在 ProjectRebound zip 内按文件名查找一个必需文件。
-fn read_project_rebound_release_file(
-    archive: &mut ZipArchive<Cursor<&[u8]>>,
-    item_name: &str,
-) -> Result<Vec<u8>> {
-    let entry_name = archive
-        .file_names()
-        .find(|name| name.eq_ignore_ascii_case(item_name))
-        .map(ToOwned::to_owned)
-        .with_context(|| format!("ProjectRebound Nightly Release 缺少 {}", item_name))?;
-    let mut entry = archive
-        .by_name(&entry_name)
-        .with_context(|| format!("无法读取 ProjectRebound 文件 {}", entry_name))?;
-    if entry.is_dir() {
-        bail!("ProjectRebound Nightly Release 中的 {} 不是文件", item_name);
-    }
-    let mut bytes = Vec::new();
-    entry
-        .read_to_end(&mut bytes)
-        .with_context(|| format!("读取 ProjectRebound 文件 {} 失败", entry_name))?;
-    if bytes.is_empty() {
-        bail!("ProjectRebound Nightly Release 中的 {} 是空文件", item_name);
-    }
-    Ok(bytes)
-}
-
-/// 将已校验的 ProjectRebound 文件写入最终目标路径。
-pub(crate) fn write_project_rebound_release_item(
-    files: &HashMap<String, Vec<u8>>,
-    item_name: &str,
-    target_path: &Path,
-) -> Result<()> {
-    let bytes = files
-        .iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case(item_name))
-        .map(|(_, bytes)| bytes.as_slice())
-        .with_context(|| format!("ProjectRebound Nightly Release 缺少 {}", item_name))?;
-    replace_file_with_bytes(target_path, bytes)
-        .with_context(|| format!("写入在线 ProjectRebound 文件 {} 失败", item_name))
-}
-
-/// 写入同目录临时文件后，原子替换最终文件。
-fn replace_file_with_bytes(target_path: &Path, bytes: &[u8]) -> Result<()> {
-    if target_path.exists() && target_path.is_dir() {
-        bail!("目标路径是目录，无法按文件替换：{}", target_path.display());
-    }
-    let parent = target_path
-        .parent()
-        .with_context(|| format!("目标路径缺少父目录：{}", target_path.display()))?;
-    fs::create_dir_all(parent)?;
-    let temp_path = temp_file_for_target(target_path)?;
-    {
-        let mut output = File::create(&temp_path)
-            .with_context(|| format!("创建临时文件失败：{}", temp_path.display()))?;
-        output
-            .write_all(bytes)
-            .with_context(|| format!("写入临时文件失败：{}", temp_path.display()))?;
-        output
-            .sync_all()
-            .with_context(|| format!("刷新临时文件失败：{}", temp_path.display()))?;
-    }
-
-    // 使用带 WRITE_THROUGH 的 MoveFileExW，比 remove+rename 更可靠，
-    // 普通失败时不会留下目标文件缺失状态。
-    if let Err(error) = move_file_replace(&temp_path, target_path) {
-        let _ = fs::remove_file(&temp_path);
-        return Err(error);
-    }
-    Ok(())
-}
-
-/// 在目标旁边生成唯一临时路径，确保替换发生在同一卷内。
-fn temp_file_for_target(target_path: &Path) -> Result<PathBuf> {
-    let parent = target_path
-        .parent()
-        .with_context(|| format!("目标路径缺少父目录：{}", target_path.display()))?;
-    let file_name = target_path
-        .file_name()
-        .with_context(|| format!("目标路径缺少文件名：{}", target_path.display()))?
-        .to_string_lossy();
-    Ok(parent.join(format!(".{}.{}.tmp", file_name, Uuid::new_v4().simple())))
-}
-
-/// 执行 Windows 原子替换。
-fn move_file_replace(source: &Path, target: &Path) -> Result<()> {
-    let source_wide = path_to_wide(source);
-    let target_wide = path_to_wide(target);
-    unsafe {
-        MoveFileExW(
-            PCWSTR(source_wide.as_ptr()),
-            PCWSTR(target_wide.as_ptr()),
-            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
-        )
-    }
-    .with_context(|| format!("替换文件失败：{} -> {}", source.display(), target.display()))
-}
-
-/// 将 Rust 路径转换为以 0 结尾的 UTF-16 Windows 字符串。
-fn path_to_wide(path: &Path) -> Vec<u16> {
-    path.as_os_str()
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect()
 }
 
 /// 流式计算文件 SHA-256，避免完整载入大文件。

@@ -20,8 +20,8 @@ use super::pathing::validate_win64_path;
 use super::payload::{
     collect_stats, download_boundary_meta_server, download_node_runtime,
     download_project_rebound_release, extract_boundary_meta_server, extract_managed_item,
-    extract_node_runtime, is_boundary_meta_server_online_item, is_nodejs_online_item,
-    is_project_rebound_online_file, open_payload_archive, extract_zip_to_dir,
+    extract_node_runtime, extract_zip_to_dir, is_boundary_meta_server_online_item,
+    is_nodejs_online_item, is_project_rebound_online_file, open_payload_archive,
 };
 use super::util::{ensure_dir, hidden_command, iso_now};
 use super::*;
@@ -67,12 +67,12 @@ impl InstallerCore {
         report_install_progress(&progress, 0.04, "准备安装", "检查游戏 Win64 目录。");
         validate_win64_path(target_win64)?;
         check_install_cancel(&cancel)?;
-        let pr_tag = fetch_project_rebound_latest_tag(&self.proxied_github_url(
-            PROJECT_REBOUND_LATEST_RELEASE_API,
-        )).unwrap_or_else(|_| "V0.8.0".to_string());
-        let project_rebound_url = self.proxied_github_url(
-            &PROJECT_REBOUND_RELEASE_URL.replace("{tag}", &pr_tag),
-        );
+        let pr_tag = fetch_project_rebound_latest_tag(
+            &self.proxied_github_url(PROJECT_REBOUND_LATEST_RELEASE_API),
+        )
+        .unwrap_or_else(|_| "V0.8.0".to_string());
+        let project_rebound_url =
+            self.proxied_github_url(&PROJECT_REBOUND_RELEASE_URL.replace("{tag}", &pr_tag));
         let boundary_meta_server_url = self.proxied_github_url(BOUNDARY_META_SERVER_ARCHIVE_URL);
         self.log(format!(
             "下载 ProjectRebound 在线版本：{}",
@@ -300,16 +300,12 @@ impl InstallerCore {
             "生成 state.json 和安装标记。",
         );
         check_install_cancel(&cancel)?;
-        let project_rebound_version =
-            fetch_project_rebound_latest_tag(&self.proxied_github_url(
-                PROJECT_REBOUND_LATEST_RELEASE_API,
-            ))
-            .ok();
+        let project_rebound_version = fetch_project_rebound_latest_tag(
+            &self.proxied_github_url(PROJECT_REBOUND_LATEST_RELEASE_API),
+        )
+        .ok();
         if let Some(ref tag) = project_rebound_version {
-            let _ = std::fs::write(
-                target_win64.join("project_rebound_version.txt"),
-                tag,
-            );
+            let _ = std::fs::write(target_win64.join("project_rebound_version.txt"), tag);
         }
         let state = InstallState {
             version: APP_VERSION.to_string(),
@@ -683,8 +679,8 @@ fn fetch_project_rebound_latest_tag(api_url: &str) -> Result<String> {
         .context("ProjectRebound release API returned error")?
         .text()
         .context("reading ProjectRebound release response")?;
-    let release: GitHubReleaseTag = serde_json::from_str(&text)
-        .context("parsing ProjectRebound release info")?;
+    let release: GitHubReleaseTag =
+        serde_json::from_str(&text).context("parsing ProjectRebound release info")?;
     Ok(release.tag_name)
 }
 
