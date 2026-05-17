@@ -97,7 +97,13 @@ impl AppController {
         match action {
             PendingDialogAction::None => self.hide_app_dialog(),
             PendingDialogAction::ManualPathInput => self.confirm_manual_path_from_dialog(),
-            PendingDialogAction::DownloadUpdate { result } => self.start_update_download(result),
+            PendingDialogAction::DownloadUpdate { result } => {
+                if result.pr_is_newer {
+                    self.start_install();
+                } else {
+                    self.start_update_download(result);
+                }
+            }
             PendingDialogAction::CloseApplication => self.close_window_now(),
             PendingDialogAction::LaunchWithConflicts {
                 target,

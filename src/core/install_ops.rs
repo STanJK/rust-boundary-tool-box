@@ -21,8 +21,7 @@ use super::payload::{
     collect_stats, download_boundary_meta_server, download_node_runtime,
     download_project_rebound_release, extract_boundary_meta_server, extract_managed_item,
     extract_node_runtime, is_boundary_meta_server_online_item, is_nodejs_online_item,
-    is_project_rebound_online_file, open_payload_archive, read_project_rebound_release_files,
-    write_project_rebound_release_item,
+    is_project_rebound_online_file, open_payload_archive, extract_zip_to_dir,
 };
 use super::util::{ensure_dir, hidden_command, iso_now};
 use super::*;
@@ -68,7 +67,12 @@ impl InstallerCore {
         report_install_progress(&progress, 0.04, "准备安装", "检查游戏 Win64 目录。");
         validate_win64_path(target_win64)?;
         check_install_cancel(&cancel)?;
-        let project_rebound_url = self.proxied_github_url(PROJECT_REBOUND_RELEASE_URL);
+        let pr_tag = fetch_project_rebound_latest_tag(&self.proxied_github_url(
+            PROJECT_REBOUND_LATEST_RELEASE_API,
+        )).unwrap_or_else(|_| "V0.8.0".to_string());
+        let project_rebound_url = self.proxied_github_url(
+            &PROJECT_REBOUND_RELEASE_URL.replace("{tag}", &pr_tag),
+        );
         let boundary_meta_server_url = self.proxied_github_url(BOUNDARY_META_SERVER_ARCHIVE_URL);
         self.log(format!(
             "下载 ProjectRebound 在线版本：{}",
@@ -94,11 +98,11 @@ impl InstallerCore {
         report_install_progress(
             &progress,
             0.32,
-            "校验 ProjectRebound",
-            "检查在线包内的 Payload.dll 和包装器。",
+            "安装 ProjectRebound",
+            "解压 Release.zip 到游戏目录。",
         );
-        let project_rebound_files =
-            read_project_rebound_release_files(&project_rebound_url, &project_rebound_release)?;
+        extract_zip_to_dir(&project_rebound_release, target_win64)
+            .context("解压 ProjectRebound Release.zip 失败")?;
         check_install_cancel(&cancel)?;
         self.log(format!(
             "下载 BoundaryMetaServer 在线版本：{}",
@@ -241,16 +245,8 @@ impl InstallerCore {
                 check_install_cancel(&cancel)?;
                 boundary_meta_server.source_url.clone()
             } else if is_project_rebound_online_file(item.name) {
-                self.log(format!(
-                    "写入在线 ProjectRebound 文件：{} -> {}",
-                    item.name,
-                    target_path.display()
-                ));
-                write_project_rebound_release_item(
-                    &project_rebound_files,
-                    item.name,
-                    &target_path,
-                )?;
+                // Already extracted by extract_zip_to_dir above — just log.
+                self.log(format!("ProjectRebound 文件已解压：{}", item.name));
                 format!("{}#{}", project_rebound_url, item.name)
             } else if is_nodejs_online_item(item.name) {
                 self.log(format!(
@@ -304,6 +300,17 @@ impl InstallerCore {
             "生成 state.json 和安装标记。",
         );
         check_install_cancel(&cancel)?;
+        let project_rebound_version =
+            fetch_project_rebound_latest_tag(&self.proxied_github_url(
+                PROJECT_REBOUND_LATEST_RELEASE_API,
+            ))
+            .ok();
+        if let Some(ref tag) = project_rebound_version {
+            let _ = std::fs::write(
+                target_win64.join("project_rebound_version.txt"),
+                tag,
+            );
+        }
         let state = InstallState {
             version: APP_VERSION.to_string(),
             app_id: APP_ID.to_string(),
@@ -320,6 +327,7 @@ impl InstallerCore {
             },
             updated_at: iso_now(),
             managed_items: managed_records,
+            project_rebound_version,
         };
         write_json_file(&paths.state_file, &state)?;
         self.write_markers(target_win64, install_id)?;
@@ -652,6 +660,32 @@ fn trim_process_output(text: &str) -> String {
     let mut trimmed = text.chars().take(MAX_LEN).collect::<String>();
     trimmed.push_str("...");
     trimmed
+}
+
+#[derive(serde::Deserialize)]
+struct GitHubReleaseTag {
+    tag_name: String,
+}
+
+/// Query the latest ProjectRebound stable release tag.
+fn fetch_project_rebound_latest_tag(api_url: &str) -> Result<String> {
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(12))
+        .user_agent(format!("boundary-toolbox/{}", APP_VERSION))
+        .build()
+        .context("creating PR version check client")?;
+    let text = client
+        .get(api_url)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .context("requesting ProjectRebound latest release")?
+        .error_for_status()
+        .context("ProjectRebound release API returned error")?
+        .text()
+        .context("reading ProjectRebound release response")?;
+    let release: GitHubReleaseTag = serde_json::from_str(&text)
+        .context("parsing ProjectRebound release info")?;
+    Ok(release.tag_name)
 }
 
 #[cfg(test)]

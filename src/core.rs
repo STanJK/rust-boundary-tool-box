@@ -28,12 +28,21 @@ pub const MARKERS_FILE_NAME: &str = "markers.json";
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// 默认 GitHub 代理前缀；留空则直接访问 GitHub。
 pub const DEFAULT_GITHUB_PROXY_PREFIX: &str = "https://git-proxy.cubland.icu/";
-/// 用于两个 ProjectRebound 运行时二进制的 Nightly 包原始地址。
+/// ProjectRebound Release.zip 下载地址。下载内容由 GitHub 最新 Release Tag 动态拼接。
+/// 固定 Nightly tag 已停用。
 pub const PROJECT_REBOUND_RELEASE_URL: &str =
-    "https://github.com/STanJK/ProjectRebound/releases/download/Nightly/Release.zip";
+    "https://github.com/STanJK/ProjectRebound/releases/download/{tag}/Release.zip";
 /// 这些文件刻意从线上获取，而不是放进 payload.zip。
-pub const PROJECT_REBOUND_ONLINE_FILES: &[&str] =
-    &["Payload.dll", "ProjectReboundServerWrapper.exe"];
+pub const PROJECT_REBOUND_ONLINE_FILES: &[&str] = &[
+    "Payload.dll",
+    "ServerLauncher/ProjectReboundServerLauncher.exe",
+    "ServerLauncher/slint_cpp.dll",
+    "project_rebound_version.txt",
+    "BoundaryMetaServer-main",
+];
+/// ProjectRebound 最新稳定版 API。
+pub const PROJECT_REBOUND_LATEST_RELEASE_API: &str =
+    "https://api.github.com/repos/STanJK/ProjectRebound/releases/latest";
 /// 登录服务器源码包原始地址。
 pub const BOUNDARY_META_SERVER_ARCHIVE_URL: &str =
     "https://github.com/STanJK/BoundaryMetaServer/archive/refs/heads/main.zip";
@@ -91,34 +100,16 @@ pub struct ManagedItem {
 
 /// 工具箱会安装或移除的完整文件/目录集合。
 pub const MANAGED_ITEMS: &[ManagedItem] = &[
-    ManagedItem {
-        name: "nodejs",
-        kind: ItemKind::Dir,
-    },
-    ManagedItem {
-        name: BOUNDARY_META_SERVER_DIR_NAME,
-        kind: ItemKind::Dir,
-    },
-    ManagedItem {
-        name: "DT_ItemType.json",
-        kind: ItemKind::File,
-    },
-    ManagedItem {
-        name: "dxgi.dll",
-        kind: ItemKind::File,
-    },
-    ManagedItem {
-        name: "Payload.dll",
-        kind: ItemKind::File,
-    },
-    ManagedItem {
-        name: "ProjectReboundServerWrapper.exe",
-        kind: ItemKind::File,
-    },
-    ManagedItem {
-        name: "steam_appid.txt",
-        kind: ItemKind::File,
-    },
+    ManagedItem { name: "nodejs", kind: ItemKind::Dir },
+    ManagedItem { name: BOUNDARY_META_SERVER_DIR_NAME, kind: ItemKind::Dir },
+    ManagedItem { name: "DT_ItemType.json", kind: ItemKind::File },
+    ManagedItem { name: "dxgi.dll", kind: ItemKind::File },
+    ManagedItem { name: "Payload.dll", kind: ItemKind::File },
+    ManagedItem { name: "steam_appid.txt", kind: ItemKind::File },
+    ManagedItem { name: "project_rebound_version.txt", kind: ItemKind::File },
+    ManagedItem { name: "ServerLauncher", kind: ItemKind::Dir },
+    ManagedItem { name: "ServerLauncher/ProjectReboundServerLauncher.exe", kind: ItemKind::File },
+    ManagedItem { name: "ServerLauncher/slint_cpp.dll", kind: ItemKind::File },
 ];
 
 // 旧 Python/模组包残留。名称固定且范围限定在 Boundary 安装树内，因此可以清理。
@@ -204,6 +195,8 @@ pub struct InstallState {
     pub installed_at: String,
     pub updated_at: String,
     pub managed_items: Vec<ManagedRecord>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project_rebound_version: Option<String>,
 }
 
 /// 当 state.json 不可用时使用的最小兜底元数据。
@@ -259,7 +252,7 @@ pub struct PortStatusRow {
 pub struct LaunchFiles {
     pub server_dir: PathBuf,
     pub node_exe: PathBuf,
-    pub wrapper_exe: PathBuf,
+    pub launcher_exe: PathBuf,
     pub game_exe: PathBuf,
 }
 

@@ -106,6 +106,27 @@ pub(crate) fn extract_managed_item(item: &ManagedItem, target_root: &Path) -> Re
     Ok(())
 }
 
+/// Extract all files from a zip byte buffer to a target directory.
+pub(crate) fn extract_zip_to_dir(zip_bytes: &[u8], target: &Path) -> Result<()> {
+    let mut archive = ZipArchive::new(Cursor::new(zip_bytes))
+        .context("无法打开 Release.zip")?;
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index)?;
+        let name = entry.name().to_string();
+        let out_path = target.join(&name);
+        if entry.is_dir() {
+            fs::create_dir_all(&out_path)?;
+            continue;
+        }
+        if let Some(parent) = out_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let mut output = File::create(&out_path)?;
+        io::copy(&mut entry, &mut output)?;
+    }
+    Ok(())
+}
+
 /// 判断文件是否来自在线 ProjectRebound release。
 pub(crate) fn is_project_rebound_online_file(name: &str) -> bool {
     PROJECT_REBOUND_ONLINE_FILES
@@ -113,14 +134,14 @@ pub(crate) fn is_project_rebound_online_file(name: &str) -> bool {
         .any(|item| item.eq_ignore_ascii_case(name))
 }
 
-/// Node.js 运行时不再打进 payload，而是在安装时按需下载。
+/// Node.js 运行时在线下载。
 pub(crate) fn is_nodejs_online_item(name: &str) -> bool {
     name.eq_ignore_ascii_case(NODEJS_DIR_NAME)
 }
 
-/// 登录服务器目录不再打进 payload，而是在安装时按需从 GitHub 下载。
-pub(crate) fn is_boundary_meta_server_online_item(name: &str) -> bool {
-    name.eq_ignore_ascii_case(BOUNDARY_META_SERVER_DIR_NAME)
+/// 登录服务器现在内嵌进 payload，不再在线下载。
+pub(crate) fn is_boundary_meta_server_online_item(_name: &str) -> bool {
+    false
 }
 
 /// 下载当前 ProjectRebound Nightly zip。
@@ -518,11 +539,7 @@ fn read_project_rebound_release_file(
 ) -> Result<Vec<u8>> {
     let entry_name = archive
         .file_names()
-        .find(|name| {
-            Path::new(name).file_name().is_some_and(|file_name| {
-                file_name.to_string_lossy().eq_ignore_ascii_case(item_name)
-            })
-        })
+        .find(|name| name.eq_ignore_ascii_case(item_name))
         .map(ToOwned::to_owned)
         .with_context(|| format!("ProjectRebound Nightly Release 缺少 {}", item_name))?;
     let mut entry = archive
