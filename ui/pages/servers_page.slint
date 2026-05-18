@@ -9,6 +9,7 @@ export component ServersPage inherits Rectangle {
     in property <string> server_status_text;
     in property <[ServerRow]> server_rows;
     callback refresh_servers_clicked();
+    callback copy_server_address_clicked(address: string);
         // 页面 4：来自 JSON 接口的远程社区服列表。
         HorizontalLayout {
             width: parent.width;
@@ -71,6 +72,9 @@ export component ServersPage inherits Rectangle {
                             state: server.state;
                             players: server.players;
                             active: server.active;
+                            copy_clicked(address) => {
+                                root.copy_server_address_clicked(address);
+                            }
                         }
                     }
                 }

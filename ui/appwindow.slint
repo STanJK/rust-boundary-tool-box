@@ -122,6 +122,7 @@ export component AppWindow inherits Window {
     // 远程服务器和 VNT 回调。
     callback check_updates_clicked();
     callback refresh_servers_clicked();
+    callback copy_server_address_clicked(address: string);
     callback github_proxy_changed(proxy: string);
     callback github_proxy_selected(proxy: string);
     callback open_github_proxy_dialog_clicked();
@@ -362,6 +363,9 @@ export component AppWindow inherits Window {
                     server_status_text: root.server_status_text;
                     server_rows: root.page == 4 ? root.server_rows : [];
                     refresh_servers_clicked => { root.refresh_servers_clicked(); }
+                    copy_server_address_clicked(address) => {
+                        root.copy_server_address_clicked(address);
+                    }
                 }
 
                 if root.page == 0 : MamaButton {

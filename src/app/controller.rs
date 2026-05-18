@@ -464,6 +464,14 @@ impl AppController {
         }
         {
             let controller = Rc::clone(controller);
+            ui.unwrap().on_copy_server_address_clicked(move |address| {
+                controller
+                    .borrow_mut()
+                    .copy_server_address(address.to_string());
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
             ui.unwrap().on_vnt_start_clicked(move || {
                 controller.borrow_mut().start_vnt();
             });
