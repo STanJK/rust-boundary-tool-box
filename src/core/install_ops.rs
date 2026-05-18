@@ -331,8 +331,7 @@ impl InstallerCore {
 
         let mut notes = vec![
             "安装完成。".to_string(),
-            "Payload.dll 和 ProjectReboundServerWrapper.exe 已从在线 Nightly Release 更新。"
-                .to_string(),
+            "Payload.dll 和 ProjectReboundServerLauncher.exe 已从在线 Release 更新。".to_string(),
             format!(
                 "BoundaryMetaServer 已从 GitHub 在线安装：{}。",
                 boundary_meta_server.zip_name

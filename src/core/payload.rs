@@ -131,9 +131,9 @@ pub(crate) fn is_nodejs_online_item(name: &str) -> bool {
     name.eq_ignore_ascii_case(NODEJS_DIR_NAME)
 }
 
-/// 登录服务器现在内嵌进 payload，不再在线下载。
-pub(crate) fn is_boundary_meta_server_online_item(_name: &str) -> bool {
-    false
+/// 登录服务器从 GitHub 下载源码包并安装依赖。
+pub(crate) fn is_boundary_meta_server_online_item(name: &str) -> bool {
+    name.eq_ignore_ascii_case(BOUNDARY_META_SERVER_DIR_NAME)
 }
 
 /// 下载当前 ProjectRebound Nightly zip。
