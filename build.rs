@@ -20,9 +20,7 @@ const MANAGED_ITEMS: &[&str] = &[
     "DT_ItemType.json",
     "dxgi.dll",
     "steam_appid.txt",
-    "project_rebound_version.txt",
     "BoundaryMetaServer-main",
-    "ServerLauncher",
 ];
 
 fn main() -> Result<()> {

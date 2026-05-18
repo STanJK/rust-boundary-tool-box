@@ -13,7 +13,7 @@ use std::sync::{
 use serde::{Deserialize, Serialize};
 
 /// 显示在 UI 中并写入安装元数据的应用版本。
-pub const APP_VERSION: &str = "19.20.3";
+pub const APP_VERSION: &str = "19.20.4";
 /// 游戏 Boundary 的 Steam App ID。
 pub const APP_ID: &str = "1364020";
 /// 用于校验 Binaries\Win64 目录的游戏主程序。
@@ -35,6 +35,7 @@ pub const PROJECT_REBOUND_RELEASE_URL: &str =
 /// 这些文件刻意从线上获取，而不是放进 payload.zip。
 pub const PROJECT_REBOUND_ONLINE_FILES: &[&str] = &[
     "Payload.dll",
+    "ServerLauncher",
     "ServerLauncher/ProjectReboundServerLauncher.exe",
     "ServerLauncher/slint_cpp.dll",
     "project_rebound_version.txt",
