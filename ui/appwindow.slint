@@ -1,6 +1,6 @@
 // Boundary 工具箱的主窗口。
 //
-// 具体视觉组件拆在 components.slint、rows.slint 和 models.slint 中。
+// 具体视觉组件按 components、dialogs、pages、rows 模块拆分。
 
 import { PortRow, DriveRow, ProxyRow, ServerRow, VntPeerRow, VntServerRow } from "models.slint";
 import { StartPage } from "pages/start_page.slint";
@@ -10,8 +10,13 @@ import { VntPage } from "pages/vnt_page.slint";
 import { SettingsPage } from "pages/settings_page.slint";
 import { ServersPage } from "pages/servers_page.slint";
 import { ShellHeader } from "header.slint";
-import { AppDialog, DriveScanDialog, InstallProgressDialog, ProxySelectDialog } from "dialogs.slint";
-import { ImageLightbox, MamaButton, Txt, WindowButton } from "components.slint";
+import { AppDialog } from "dialogs/app_dialog.slint";
+import { DriveScanDialog } from "dialogs/drive_scan_dialog.slint";
+import { InstallProgressDialog } from "dialogs/install_progress_dialog.slint";
+import { ProxySelectDialog } from "dialogs/proxy_select_dialog.slint";
+import { MamaButton, WindowButton } from "components/controls.slint";
+import { Txt } from "components/foundation.slint";
+import { ImageLightbox } from "components/overlays.slint";
 import { I18n } from "i18n.slint";
 
 export component AppWindow inherits Window {
@@ -221,23 +226,11 @@ export component AppWindow inherits Window {
             }
         }
 
-        ShellHeader {
-            x: 18px;
-            y: 48px;
-            width: parent.width > 36px ? parent.width - 36px : 0px;
-            height: 64px;
-            page <=> root.page;
-            has_target: root.has_target;
-            is_admin: root.is_admin;
-            pulse: root.pulse;
-            busy: root.busy;
-        }
-
         content := Rectangle {
             property <length> page-height: self.height;
 
             x: 18px;
-            y: 126px;
+            y: 48px;
             width: parent.width > 36px ? parent.width - 36px : 0px;
             height: max(0px, parent.height - self.y - 24px);
             background: #00000000;
@@ -373,6 +366,15 @@ export component AppWindow inherits Window {
                     y: content.page-height - self.height - 22px;
                     clicked => { root.show_mama_image = true; }
                 }
+        }
+
+        ShellHeader {
+            width: min(parent.width > 56px ? parent.width - 56px : 0px, 520px);
+            height: 72px;
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 16px;
+            page <=> root.page;
+            busy: root.busy;
         }
 
         if install_progress_visible : InstallProgressDialog {

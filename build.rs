@@ -16,6 +16,10 @@ use zip::CompressionMethod;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
+// 只打包“必须随工具箱内嵌”的本地载荷。
+//
+// ProjectRebound、BoundaryMetaServer 和 Node.js 都在安装时在线下载，不能放进
+// 这里；否则公开构建会误判 payload 缺失，发布包也容易和线上版本脱节。
 const MANAGED_ITEMS: &[&str] = &["DT_ItemType.json", "dxgi.dll", "steam_appid.txt"];
 
 fn main() -> Result<()> {

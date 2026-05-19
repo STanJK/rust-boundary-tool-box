@@ -1,9 +1,13 @@
 import { ListView, ScrollView } from "std-widgets.slint";
 import { VntPeerRow, VntServerRow } from "../models.slint";
-import { Action, InfoBox, OptionSwitch, Panel, ServerDropdown, TextField, TitleBlock, Txt } from "../components.slint";
-import { VntPeerLine, VntServerLine } from "../rows.slint";
+import { Action, OptionSwitch } from "../components/controls.slint";
+import { Txt } from "../components/foundation.slint";
+import { ServerDropdown, TextField } from "../components/inputs.slint";
+import { InfoBox, Panel, TitleBlock } from "../components/surfaces.slint";
+import { VntPeerLine, VntServerLine } from "../rows/vnt_rows.slint";
 import { I18n } from "../i18n.slint";
 
+// 页面 5：VNT 虚拟局域网设置和状态展示。
 export component VntPage inherits Rectangle {
     private property <bool> page_locked: true;
     in-out property <string> vnt_server_text;

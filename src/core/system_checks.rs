@@ -262,20 +262,17 @@ mod tests {
 
     #[test]
     fn classifies_recommended_nvidia_version() {
-        assert!(
-            !parse_nvidia_public_version("31.0.15.3100")
-                .unwrap()
-                .is_recommended()
+        assert_eq!(
+            parse_nvidia_public_version("31.0.15.3100").map(|version| version.is_recommended()),
+            Some(false)
         );
-        assert!(
-            parse_nvidia_public_version("31.0.15.3161")
-                .unwrap()
-                .is_recommended()
+        assert_eq!(
+            parse_nvidia_public_version("31.0.15.3161").map(|version| version.is_recommended()),
+            Some(true)
         );
-        assert!(
-            !parse_nvidia_public_version("31.0.15.2849")
-                .unwrap()
-                .is_recommended()
+        assert_eq!(
+            parse_nvidia_public_version("31.0.15.2849").map(|version| version.is_recommended()),
+            Some(false)
         );
     }
 

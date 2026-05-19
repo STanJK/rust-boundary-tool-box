@@ -1,7 +1,11 @@
 import { ScrollView } from "std-widgets.slint";
-import { Action, DetailRow, Panel, TextField, TitleBlock, Txt } from "../components.slint";
+import { Action } from "../components/controls.slint";
+import { Txt } from "../components/foundation.slint";
+import { TextField } from "../components/inputs.slint";
+import { DetailRow, Panel, TitleBlock } from "../components/surfaces.slint";
 import { I18n } from "../i18n.slint";
 
+// 设置页内部小标题，用于分隔更新、代理和语言区域。
 component SettingsSection inherits Rectangle {
     in property <string> title;
     in property <string> sub: "";
@@ -30,6 +34,7 @@ component SettingsSection inherits Rectangle {
     }
 }
 
+// 单个固定语言选项，只展示国旗以节省设置页空间。
 component LanguageChoice inherits Rectangle {
     in property <int> code;
     in property <int> language-mode;
@@ -64,6 +69,7 @@ component LanguageChoice inherits Rectangle {
     }
 }
 
+// 跟随系统语言的自动选项。
 component AutoLanguageChoice inherits Rectangle {
     in property <int> language-mode;
     in property <brush> accent: #f6c76d;
@@ -97,6 +103,7 @@ component AutoLanguageChoice inherits Rectangle {
     }
 }
 
+// 页面 3：工具状态、更新、下载代理、语言和日志入口。
 export component SettingsPage inherits Rectangle {
     in property <bool> busy;
     in property <bool> has_target;
@@ -120,7 +127,6 @@ export component SettingsPage inherits Rectangle {
     callback refresh_github_proxies_clicked();
     callback language_changed(language: int);
 
-    // 页面 3：工具状态和日志入口。
     HorizontalLayout {
         width: parent.width;
         height: parent.height;

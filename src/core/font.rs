@@ -628,7 +628,7 @@ mod tests {
     }
 
     #[test]
-    fn selects_only_ui_font_weights() {
+    fn selects_only_ui_font_weights() -> Result<()> {
         let entries = vec![
             entry("MapleMono-CN-Regular.ttf"),
             entry("MapleMono-CN-Medium.ttf"),
@@ -639,7 +639,7 @@ mod tests {
             entry("LICENSE.txt"),
         ];
 
-        let selected = select_ui_font_entries(&entries).unwrap();
+        let selected = select_ui_font_entries(&entries)?;
         let names = selected
             .into_iter()
             .map(|entry| entry.name)
@@ -655,6 +655,7 @@ mod tests {
                 "MapleMono-CN-ExtraBold.ttf",
             ]
         );
+        Ok(())
     }
 
     #[test]

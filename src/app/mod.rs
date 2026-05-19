@@ -75,7 +75,7 @@ pub(crate) fn run() -> Result<()> {
     AppController::bind_callbacks(&controller);
     AppController::start_background_timers(&controller);
     controller.borrow_mut().initialize();
-    let ui = controller.borrow().ui.as_weak().unwrap();
+    let ui = controller.borrow().ui.clone_strong();
     let stop_background = controller.borrow().stop_background.clone();
     ui.run()?;
     stop_background.store(true, Ordering::Relaxed);
@@ -145,17 +145,24 @@ enum PendingDialogAction {
 }
 
 /// 供 Slint 回调共享的可变应用状态。
+///
+/// `AppController` 是 UI 层的唯一状态聚合点：它持有 Slint 窗口、列表模型、
+/// 用户偏好和后台消息通道。真正会改文件、下载、杀进程的操作必须继续放在
+/// `InstallerCore`，这里仅做调度和 UI 状态刷新。
 struct AppController {
     ui: AppWindow,
     core: Arc<InstallerCore>,
+    // 后台线程只允许通过 tx 发 AppMessage；UI 线程在 drain_messages 中消费 rx。
     tx: Sender<AppMessage>,
     rx: Receiver<AppMessage>,
+    // 长驻后台任务通过 stop_background 退出，active_page 用于避免非当前页持续刷新。
     stop_background: Arc<AtomicBool>,
     active_page: Arc<AtomicI32>,
     port_target: Arc<RwLock<Option<PathBuf>>>,
     session_log_file: File,
     mode: PathMode,
     current_target: Option<PathBuf>,
+    // Slint 列表模型在启动时创建一次，后续原地更新，避免 ListView 绑定被替换。
     drive_model: Rc<VecModel<DriveRow>>,
     port_model: Rc<VecModel<PortRow>>,
     server_model: Rc<VecModel<ServerRow>>,

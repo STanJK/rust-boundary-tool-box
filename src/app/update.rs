@@ -113,7 +113,7 @@ pub(crate) fn check_latest_release(target_win64: Option<&Path>) -> Result<Update
     })
 }
 
-/// Fetch the latest ProjectRebound stable release tag, date and URL.
+/// 查询 ProjectRebound 最新稳定 Release 的 tag、发布时间和页面地址。
 fn fetch_project_rebound_tag(
     client: &reqwest::blocking::Client,
 ) -> Result<(String, Option<String>, Option<String>)> {
@@ -122,13 +122,13 @@ fn fetch_project_rebound_tag(
         .header("User-Agent", format!("boundary-toolbox/{}", APP_VERSION))
         .header("Accept", "application/vnd.github+json")
         .send()
-        .context("requesting ProjectRebound latest release")?
+        .context("请求 ProjectRebound 最新 Release 失败")?
         .error_for_status()
-        .context("ProjectRebound release API returned error")?
+        .context("ProjectRebound Release API 返回错误")?
         .text()
-        .context("reading ProjectRebound release response")?;
+        .context("读取 ProjectRebound Release 响应失败")?;
     let release: GitHubRelease =
-        serde_json::from_str(&text).context("parsing ProjectRebound release info")?;
+        serde_json::from_str(&text).context("解析 ProjectRebound Release 信息失败")?;
     Ok((
         release.tag_name,
         release.published_at,
@@ -689,8 +689,10 @@ mod tests {
             },
         ];
 
-        let release = select_latest_visible_release(releases).expect("visible release");
-        assert_eq!(release.tag_name, "beta19.19.85");
+        assert_eq!(
+            select_latest_visible_release(releases).map(|release| release.tag_name),
+            Some("beta19.19.85".to_string())
+        );
     }
 
     #[test]

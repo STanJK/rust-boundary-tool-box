@@ -1090,11 +1090,11 @@ fn localize_dialog_line(line: &str, language: i32) -> String {
             "UI フォントがすぐに切り替わらない場合は、ツールボックスを再起動してください。",
         )
         .to_string(),
-        "Payload.dll 和 ProjectReboundServerLauncher.exe 已从在线 Nightly Release 更新。" => i18n::tr(
+        "Payload.dll 和 ProjectReboundServerLauncher.exe 已从在线 Release 更新。" => i18n::tr(
             language,
-            "Payload.dll 和 ProjectReboundServerLauncher.exe 已从在线 Nightly Release 更新。",
-            "Payload.dll and ProjectReboundServerLauncher.exe were updated from the online Nightly Release.",
-            "Payload.dll と ProjectReboundServerLauncher.exe をオンライン Nightly Release から更新しました。",
+            "Payload.dll 和 ProjectReboundServerLauncher.exe 已从在线 Release 更新。",
+            "Payload.dll and ProjectReboundServerLauncher.exe were updated from the online Release.",
+            "Payload.dll と ProjectReboundServerLauncher.exe をオンライン Release から更新しました。",
         )
         .to_string(),
         "PVP 启动完成。" => i18n::tr(language, "PVP 启动完成。", "PVP launch complete.", "PVP 起動完了。").to_string(),

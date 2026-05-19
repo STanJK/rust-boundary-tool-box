@@ -99,7 +99,9 @@ pub(crate) fn extract_managed_item(item: &ManagedItem, target_root: &Path) -> Re
     Ok(())
 }
 
-/// Extract all files from a zip byte buffer to a target directory.
+/// 将在线下载的 ProjectRebound Release.zip 原样解压到目标目录。
+///
+/// 这个函数只负责解压；Release.zip 的结构校验应在调用方或专门的校验函数中完成。
 pub(crate) fn extract_zip_to_dir(zip_bytes: &[u8], target: &Path) -> Result<()> {
     let mut archive = ZipArchive::new(Cursor::new(zip_bytes)).context("无法打开 Release.zip")?;
     for index in 0..archive.len() {
@@ -136,14 +138,14 @@ pub(crate) fn is_boundary_meta_server_online_item(name: &str) -> bool {
     name.eq_ignore_ascii_case(BOUNDARY_META_SERVER_DIR_NAME)
 }
 
-/// 下载当前 ProjectRebound Nightly zip。
+/// 下载当前 ProjectRebound Release.zip。
 pub(crate) fn download_project_rebound_release(
     source_url: &str,
     progress: Option<DownloadProgress<'_>>,
     cancel: Option<&InstallCancelToken>,
 ) -> Result<Vec<u8>> {
     download_bytes_with_progress(source_url, Duration::from_secs(90), progress, cancel)
-        .context("下载 ProjectRebound Nightly Release 失败")
+        .context("下载 ProjectRebound Release 失败")
 }
 
 /// 下载 BoundaryMetaServer main 分支源码包。

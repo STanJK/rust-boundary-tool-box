@@ -245,7 +245,7 @@ impl InstallerCore {
                 check_install_cancel(&cancel)?;
                 boundary_meta_server.source_url.clone()
             } else if is_project_rebound_online_file(item.name) {
-                // Already extracted by extract_zip_to_dir above — just log.
+                // ProjectRebound Release.zip 已整体解压，这里只记录单项来源。
                 self.log(format!("ProjectRebound 文件已解压：{}", item.name));
                 format!("{}#{}", project_rebound_url, item.name)
             } else if is_nodejs_online_item(item.name) {
@@ -662,24 +662,24 @@ struct GitHubReleaseTag {
     tag_name: String,
 }
 
-/// Query the latest ProjectRebound stable release tag.
+/// 查询 ProjectRebound 最新稳定 Release tag。
 fn fetch_project_rebound_latest_tag(api_url: &str) -> Result<String> {
     let client = reqwest::blocking::Client::builder()
         .timeout(std::time::Duration::from_secs(12))
         .user_agent(format!("boundary-toolbox/{}", APP_VERSION))
         .build()
-        .context("creating PR version check client")?;
+        .context("创建 ProjectRebound 版本检查客户端失败")?;
     let text = client
         .get(api_url)
         .header("Accept", "application/vnd.github+json")
         .send()
-        .context("requesting ProjectRebound latest release")?
+        .context("请求 ProjectRebound 最新 Release 失败")?
         .error_for_status()
-        .context("ProjectRebound release API returned error")?
+        .context("ProjectRebound Release API 返回错误")?
         .text()
-        .context("reading ProjectRebound release response")?;
+        .context("读取 ProjectRebound Release 响应失败")?;
     let release: GitHubReleaseTag =
-        serde_json::from_str(&text).context("parsing ProjectRebound release info")?;
+        serde_json::from_str(&text).context("解析 ProjectRebound Release 信息失败")?;
     Ok(release.tag_name)
 }
 

@@ -29,7 +29,7 @@ pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// 默认 GitHub 代理前缀；留空则直接访问 GitHub。
 pub const DEFAULT_GITHUB_PROXY_PREFIX: &str = "https://git-proxy.cubland.icu/";
 /// ProjectRebound Release.zip 下载地址。下载内容由 GitHub 最新 Release Tag 动态拼接。
-/// 固定 Nightly tag 已停用。
+/// 固定测试 tag 已停用，安装时按最新稳定 Release 拉取。
 pub const PROJECT_REBOUND_RELEASE_URL: &str =
     "https://github.com/STanJK/ProjectRebound/releases/download/{tag}/Release.zip";
 /// 这些文件刻意从线上获取，而不是放进 payload.zip。
@@ -80,8 +80,8 @@ pub const MONITORED_PORTS: &[(&str, u16)] = &[
     ("UDP", 9000),
 ];
 
-// 由 build.rs 生成。公开纯源码构建时它可能为空，因此安装前必须由
-// 由 validate_payload() 校验必要条目。
+// 由 build.rs 生成。公开纯源码构建时它可能为空；安装前必须通过
+// validate_payload() 校验必要条目，避免把半成品写进游戏目录。
 const PAYLOAD_ZIP_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/payload.zip"));
 
 /// 受管载荷条目的类型。
@@ -99,6 +99,10 @@ pub struct ManagedItem {
 }
 
 /// 工具箱会安装或移除的完整文件/目录集合。
+///
+/// 这个清单描述“最终由工具箱管理”的目标目录内容，不代表所有条目都来自
+/// 内嵌 payload。具体来源由 `core::payload` 的分类函数决定：
+/// ProjectRebound、BoundaryMetaServer 和 Node.js 都是在线安装项。
 pub const MANAGED_ITEMS: &[ManagedItem] = &[
     ManagedItem {
         name: "nodejs",

@@ -296,23 +296,23 @@ impl AppController {
 
     /// 将所有 Slint 回调绑定到控制器。
     pub(super) fn bind_callbacks(controller: &Rc<RefCell<Self>>) {
-        let ui = controller.borrow().ui.as_weak();
+        let app = controller.borrow().ui.clone_strong();
 
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_page_changed(move |page| {
+            app.on_page_changed(move |page| {
                 controller.borrow_mut().on_page_changed(page);
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_language_changed(move |language| {
+            app.on_language_changed(move |language| {
                 controller.borrow_mut().set_language(language);
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_github_proxy_changed(move |proxy| {
+            app.on_github_proxy_changed(move |proxy| {
                 controller
                     .borrow_mut()
                     .set_github_proxy_prefix(proxy.to_string());
@@ -320,13 +320,13 @@ impl AppController {
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_open_github_proxy_dialog_clicked(move || {
+            app.on_open_github_proxy_dialog_clicked(move || {
                 controller.borrow().ui.set_show_github_proxy_dialog(true);
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_github_proxy_selected(move |proxy| {
+            app.on_github_proxy_selected(move |proxy| {
                 controller
                     .borrow_mut()
                     .select_github_proxy_from_dialog(proxy.to_string());
@@ -334,31 +334,31 @@ impl AppController {
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_github_proxy_dialog_cancelled(move || {
+            app.on_github_proxy_dialog_cancelled(move || {
                 controller.borrow().ui.set_show_github_proxy_dialog(false);
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_refresh_github_proxies_clicked(move || {
+            app.on_refresh_github_proxies_clicked(move || {
                 controller.borrow_mut().start_refresh_github_proxy_list();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_auto_mode_clicked(move || {
+            app.on_auto_mode_clicked(move || {
                 controller.borrow_mut().set_mode(PathMode::Auto);
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_manual_mode_clicked(move || {
+            app.on_manual_mode_clicked(move || {
                 controller.borrow_mut().set_mode(PathMode::Manual);
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_manual_path_changed(move |text| {
+            app.on_manual_path_changed(move |text| {
                 controller
                     .borrow_mut()
                     .on_manual_path_changed(text.to_string());
@@ -366,31 +366,31 @@ impl AppController {
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_browse_clicked(move || {
+            app.on_browse_clicked(move || {
                 controller.borrow_mut().browse_path();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_redetect_clicked(move || {
+            app.on_redetect_clicked(move || {
                 controller.borrow_mut().refresh_target_from_mode(false);
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_scan_clicked(move || {
+            app.on_scan_clicked(move || {
                 controller.borrow_mut().open_drive_dialog();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_install_clicked(move || {
+            app.on_install_clicked(move || {
                 controller.borrow_mut().start_install();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_install_progress_closed(move || {
+            app.on_install_progress_closed(move || {
                 let controller = controller.borrow();
                 if !controller.ui.get_busy() {
                     controller.ui.set_install_progress_visible(false);
@@ -399,72 +399,69 @@ impl AppController {
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_install_progress_cancelled(move || {
+            app.on_install_progress_cancelled(move || {
                 controller.borrow_mut().cancel_install();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_uninstall_clicked(move || {
+            app.on_uninstall_clicked(move || {
                 controller.borrow_mut().start_uninstall();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_launch_pvp_clicked(move || {
+            app.on_launch_pvp_clicked(move || {
                 controller.borrow_mut().start_launch(LaunchMode::Pvp);
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_launch_pve_clicked(move || {
+            app.on_launch_pve_clicked(move || {
                 controller.borrow_mut().start_launch(LaunchMode::Pve);
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_detect_processes_clicked(move || {
+            app.on_detect_processes_clicked(move || {
                 controller.borrow_mut().start_detect_processes();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_stop_processes_clicked(move || {
+            app.on_stop_processes_clicked(move || {
                 controller.borrow_mut().start_stop_processes();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap()
-                .on_stop_port_process_clicked(move |protocol, port, pid| {
-                    controller.borrow_mut().start_stop_port_process(
-                        protocol.to_string(),
-                        port,
-                        pid,
-                    );
-                });
+            app.on_stop_port_process_clicked(move |protocol, port, pid| {
+                controller
+                    .borrow_mut()
+                    .start_stop_port_process(protocol.to_string(), port, pid);
+            });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_open_logs_clicked(move || {
+            app.on_open_logs_clicked(move || {
                 controller.borrow().open_logs_dir();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_check_updates_clicked(move || {
+            app.on_check_updates_clicked(move || {
                 controller.borrow_mut().start_update_check(false);
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_refresh_servers_clicked(move || {
+            app.on_refresh_servers_clicked(move || {
                 controller.borrow_mut().start_refresh_servers();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_copy_server_address_clicked(move |address| {
+            app.on_copy_server_address_clicked(move |address| {
                 controller
                     .borrow_mut()
                     .copy_server_address(address.to_string());
@@ -472,25 +469,25 @@ impl AppController {
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_vnt_start_clicked(move || {
+            app.on_vnt_start_clicked(move || {
                 controller.borrow_mut().start_vnt();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_vnt_stop_clicked(move || {
+            app.on_vnt_stop_clicked(move || {
                 controller.borrow_mut().stop_vnt();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_vnt_refresh_clicked(move || {
+            app.on_vnt_refresh_clicked(move || {
                 controller.borrow_mut().refresh_vnt_status_hint();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_vnt_add_server_clicked(move |address| {
+            app.on_vnt_add_server_clicked(move |address| {
                 controller
                     .borrow_mut()
                     .add_vnt_server_option(address.to_string());
@@ -498,50 +495,49 @@ impl AppController {
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_vnt_settings_changed(move || {
+            app.on_vnt_settings_changed(move || {
                 controller.borrow_mut().save_app_prefs();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_toggle_logs_clicked(move || {
+            app.on_toggle_logs_clicked(move || {
                 let current = controller.borrow().ui.get_show_logs();
                 controller.borrow().ui.set_show_logs(!current);
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_drive_toggled(move |index, checked| {
+            app.on_drive_toggled(move |index, checked| {
                 controller.borrow_mut().toggle_drive(index, checked);
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_drive_confirmed(move || {
+            app.on_drive_confirmed(move || {
                 controller.borrow_mut().start_drive_scan();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_drive_cancelled(move || {
+            app.on_drive_cancelled(move || {
                 controller.borrow().ui.set_show_drive_dialog(false);
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_app_dialog_primary(move || {
+            app.on_app_dialog_primary(move || {
                 controller.borrow_mut().handle_dialog_primary();
             });
         }
         {
             let controller = Rc::clone(controller);
-            ui.unwrap().on_app_dialog_secondary(move || {
+            app.on_app_dialog_secondary(move || {
                 controller.borrow_mut().handle_dialog_secondary();
             });
         }
         {
             let controller = Rc::clone(controller);
-            let app = controller.borrow().ui.clone_strong();
             app.window().on_close_requested(move || {
                 if controller.borrow_mut().request_window_close() {
                     CloseRequestResponse::HideWindow
@@ -551,9 +547,9 @@ impl AppController {
             });
         }
         {
-            let ui = controller.borrow().ui.as_weak();
-            ui.unwrap().on_window_drag_started(move || {
-                if let Some(app) = ui.upgrade() {
+            let weak_app = app.as_weak();
+            app.on_window_drag_started(move || {
+                if let Some(app) = weak_app.upgrade() {
                     use slint::winit_030::WinitWindowAccessor;
                     app.window().with_winit_window(|window| {
                         let _ = window.drag_window();
@@ -562,18 +558,18 @@ impl AppController {
             });
         }
         {
-            let ui = controller.borrow().ui.as_weak();
-            ui.unwrap().on_window_minimize_clicked(move || {
-                if let Some(app) = ui.upgrade() {
+            let weak_app = app.as_weak();
+            app.on_window_minimize_clicked(move || {
+                if let Some(app) = weak_app.upgrade() {
                     app.window().set_minimized(true);
                 }
             });
         }
         {
             let controller = Rc::clone(controller);
-            let ui = controller.borrow().ui.as_weak();
-            ui.unwrap().on_window_close_clicked(move || {
-                if ui.upgrade().is_some() {
+            let weak_app = app.as_weak();
+            app.on_window_close_clicked(move || {
+                if weak_app.upgrade().is_some() {
                     let mut controller = controller.borrow_mut();
                     if controller.request_window_close() {
                         controller.close_window_now();

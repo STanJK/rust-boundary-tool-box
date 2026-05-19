@@ -1,0 +1,112 @@
+import { Txt } from "../components/foundation.slint";
+import { I18n } from "../i18n.slint";
+
+// 诊断页的单个端口状态行。
+export component PortLine inherits Rectangle {
+    in property <string> label;
+    in property <string> detail;
+    in property <int> pid: 0;
+    in property <bool> busy: false;
+    in property <bool> occupied: false;
+    in property <bool> expected: false;
+    callback close_clicked();
+
+    property <brush> status-accent: occupied ? (expected ? #8ecbff : #ffb4ab) : #9ef0b5;
+    property <brush> status-fill: occupied ? (expected ? #0d2238 : #241217) : #0f131a;
+    property <brush> status-text: occupied ? (expected ? #dbeafe : #ffd9d3) : #95a3b8;
+
+    height: 62px;
+    background: #00000000;
+
+    Rectangle {
+        width: parent.width;
+        height: 56px;
+        y: 3px;
+        border-radius: 14px;
+        border-width: 1px;
+        border-color: occupied ? status-accent : #344056;
+        background: status-fill;
+
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 12px;
+
+            Rectangle {
+                width: 6px;
+                background: #00000000;
+
+                Rectangle {
+                    width: parent.width;
+                    height: 30px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 3px;
+                    background: status-accent;
+                }
+            }
+
+            Txt {
+                text: label;
+                min-width: 88px;
+                color: #eef4fb;
+                font-size: 14px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+
+            Txt {
+                text: detail;
+                color: status-text;
+                font-size: 12px;
+                font-weight: 500;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+            }
+
+            if occupied && pid > 0 : Rectangle {
+                width: 98px;
+                background: #00000000;
+
+                close-button := Rectangle {
+                    width: 90px;
+                    height: 34px;
+                    x: parent.width - self.width;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: !busy ? status-accent : #344056;
+                    background: !busy
+                        ? (expected ? (close-touch.has-hover ? #16344f : #101f32) : (close-touch.has-hover ? #4a1d18 : #2a1719))
+                        : #101721;
+
+                    animate background { duration: 120ms; }
+                    animate border-color { duration: 120ms; }
+
+                    Txt {
+                        text: I18n.tr("关闭进程", "Stop Process", "プロセス停止");
+                        color: !busy ? status-text : #657285;
+                        font-size: 11px;
+                        font-weight: 800;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    close-touch := TouchArea {
+                        enabled: !busy;
+                        clicked => { root.close_clicked(); }
+                    }
+                }
+            }
+
+            if !occupied || pid <= 0 : Txt {
+                text: occupied ? I18n.tr("占用", "Busy", "使用中") : I18n.tr("空闲", "Free", "空き");
+                min-width: 52px;
+                color: status-accent;
+                font-size: 12px;
+                font-weight: 800;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

@@ -1,104 +1,144 @@
-import { NavTab, Panel, StatusTag, Txt } from "components.slint";
+import { Txt } from "components/foundation.slint";
 import { I18n } from "i18n.slint";
+
+// 底部悬浮 Tab 项，保持轻量、紧凑，避免遮挡主内容。
+component FloatingTabItem inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> selected: false;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    width: 78px;
+    height: 52px;
+    border-radius: 18px;
+    border-width: selected ? 1px : 0px;
+    border-color: selected ? #ffffff32 : #00000000;
+    background: enabled
+        ? (selected ? #f8fbff2e : (touch.has-hover ? #ffffff16 : #00000000))
+        : #00000000;
+
+    animate background { duration: 140ms; }
+    animate border-color { duration: 140ms; }
+
+    VerticalLayout {
+        padding-top: 7px;
+        padding-bottom: 6px;
+        spacing: 0px;
+        alignment: center;
+
+        Txt {
+            text: icon;
+            color: enabled ? (selected ? #ffffff : #aebbd0) : #5c6879;
+            font-size: 16px;
+            font-weight: 800;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        Txt {
+            text: label;
+            color: enabled ? (selected ? #ffffff : #aebbd0) : #5c6879;
+            font-size: 10px;
+            font-weight: selected ? 800 : 650;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: no-wrap;
+        }
+    }
+
+    if selected : Rectangle {
+        width: 20px;
+        height: 3px;
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 6px;
+        border-radius: 2px;
+        background: #62e2c1;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
 
 export component ShellHeader inherits Rectangle {
     in-out property <int> page;
-    in property <bool> has_target;
-    in property <bool> is_admin: true;
-    in property <bool> pulse;
     in property <bool> busy: false;
+
+    background: #00000000;
+
+    shadow := Rectangle {
+        width: parent.width - 14px;
+        height: parent.height - 10px;
+        x: 7px;
+        y: 9px;
+        border-radius: 30px;
+        background: #0000004a;
+    }
+
+    bar := Rectangle {
+        width: parent.width;
+        height: parent.height - 6px;
+        border-radius: 31px;
+        border-width: 1px;
+        border-color: #ffffff30;
+        background: #101722fa;
+        clip: true;
+
         HorizontalLayout {
-            height: 64px;
-            spacing: 14px;
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 4px;
+            alignment: center;
 
-            Panel {
-                width: 250px;
-                radius: 18px;
-
-                VerticalLayout {
-                    padding-left: 18px;
-                    padding-right: 18px;
-                    spacing: 0px;
-
-                    Txt {
-                        text: "BOUNDARY";
-                        color: #eef4fb;
-                        font-family: "Maple Mono CN";
-                        font-size: 25px;
-                        font-weight: 800;
-                    }
-
-                    Txt {
-                        text: I18n.tr("社区服工具箱", "Community Toolbox", "コミュニティツール");
-                        color: #95a3b8;
-                        font-size: 13px;
-                        font-weight: 700;
-                    }
-                }
-            }
-
-            NavTab {
-                width: 112px;
+            FloatingTabItem {
+                icon: "▶";
                 label: I18n.tr("启动", "Launch", "起動");
                 selected: page == 0;
                 enabled: !busy;
                 clicked => { root.page = 0; }
             }
 
-            NavTab {
-                width: 112px;
+            FloatingTabItem {
+                icon: "⌂";
                 label: I18n.tr("目录", "Path", "パス");
                 selected: page == 1;
                 enabled: !busy;
                 clicked => { root.page = 1; }
             }
 
-            NavTab {
-                width: 112px;
-                label: I18n.tr("诊断", "Diagnostics", "診断");
+            FloatingTabItem {
+                icon: "!";
+                label: I18n.tr("诊断", "Diag", "診断");
                 selected: page == 2;
                 enabled: !busy;
                 clicked => { root.page = 2; }
             }
 
-            NavTab {
-                width: 112px;
-                label: I18n.tr("联机", "Network", "ネットワーク");
+            FloatingTabItem {
+                icon: "◇";
+                label: I18n.tr("联机", "Network", "ネット");
                 selected: page == 5;
                 enabled: !busy;
                 clicked => { root.page = 5; }
             }
 
-            NavTab {
-                width: 112px;
+            FloatingTabItem {
+                icon: "≡";
                 label: I18n.tr("服务器", "Servers", "サーバー");
                 selected: page == 4;
                 enabled: !busy;
                 clicked => { root.page = 4; }
             }
 
-            NavTab {
-                width: 112px;
+            FloatingTabItem {
+                icon: "⚙";
                 label: I18n.tr("设置", "Settings", "設定");
                 selected: page == 3;
                 enabled: !busy;
                 clicked => { root.page = 3; }
             }
-
-            Rectangle { horizontal-stretch: 1; background: #00000000; }
-
-            StatusTag {
-                width: is_admin ? 144px : 184px;
-                title: !is_admin
-                    ? I18n.tr("权限受限", "ADMIN REQUIRED", "権限が必要")
-                    : (has_target ? I18n.tr("就绪", "READY", "準備完了") : I18n.tr("等待", "WAIT", "待機"));
-                sub: !is_admin
-                    ? I18n.tr("请以管理员启动", "Run as administrator", "管理者として起動")
-                    : (has_target
-                    ? I18n.tr("目标目录已锁定", "Target path locked", "対象パス設定済み")
-                    : I18n.tr("等待目标目录", "Waiting for target", "対象パス待ち"));
-                accent: !is_admin ? #f6c76d : (has_target ? #9ef0b5 : #f6c76d);
-                opacity: !is_admin || has_target ? 1.0 : (pulse ? 0.72 : 1.0);
-            }
         }
+    }
 }

@@ -15,6 +15,7 @@ use serde::Deserialize;
 const GITHUB_PROXY_API_URL: &str = "https://api.akams.cn/github";
 const PROXY_PING_WORKERS: usize = 64;
 const PROXY_PING_TIMEOUT: Duration = Duration::from_millis(2500);
+const PROXY_PING_PROJECT_REBOUND_TAG: &str = "V0.8.0";
 
 const PROXY_STATE_UNTESTED: i32 = 0;
 const PROXY_STATE_OK: i32 = 1;
@@ -81,7 +82,11 @@ pub(crate) fn proxy_options_to_rows(
 fn proxy_option_to_row(option: &GithubProxyOption, current: &str, language: i32) -> ProxyRow {
     let current = core::normalize_github_proxy_prefix(current);
     let url = core::normalize_github_proxy_prefix(&option.url);
-    let current = !current.is_empty() && url.eq_ignore_ascii_case(&current);
+    let current = if current.is_empty() {
+        url.is_empty()
+    } else {
+        url.eq_ignore_ascii_case(&current)
+    };
     ProxyRow {
         url: url.into(),
         latency: proxy_latency_text(option.state, option.latency_ms, language).into(),
@@ -102,12 +107,19 @@ fn proxy_latency_text(state: i32, latency_ms: Option<u128>, language: i32) -> St
 
 fn merge_github_proxy_urls(current: &str, fetched: Vec<String>) -> Vec<String> {
     let mut options = Vec::new();
+    push_direct_github_option(&mut options);
     push_proxy_option(&mut options, current);
     push_proxy_option(&mut options, core::DEFAULT_GITHUB_PROXY_PREFIX);
     for item in fetched {
         push_proxy_option(&mut options, &item);
     }
     options
+}
+
+fn push_direct_github_option(options: &mut Vec<String>) {
+    if !options.iter().any(|existing| existing.is_empty()) {
+        options.push(String::new());
+    }
 }
 
 fn push_proxy_option(options: &mut Vec<String>, value: &str) {
@@ -194,8 +206,7 @@ fn ping_github_proxy_options(urls: Vec<String>) -> Vec<GithubProxyOption> {
                 let Some((index, url)) = task else {
                     return;
                 };
-                let result = ping_github_proxy(&client, &url);
-                let option = match result {
+                let option = match ping_github_proxy(&client, &url) {
                     Some(ms) => GithubProxyOption {
                         url,
                         latency_ms: Some(ms),
@@ -233,10 +244,11 @@ fn ping_github_proxy_options(urls: Vec<String>) -> Vec<GithubProxyOption> {
 
 fn ping_github_proxy(client: &Client, proxy_prefix: &str) -> Option<u128> {
     let proxy_prefix = core::normalize_github_proxy_prefix(proxy_prefix);
-    if proxy_prefix.is_empty() {
-        return None;
-    }
-    let probe_url = format!("{proxy_prefix}{}", core::PROJECT_REBOUND_RELEASE_URL);
+    let probe_url = if proxy_prefix.is_empty() {
+        project_rebound_probe_url()
+    } else {
+        format!("{proxy_prefix}{}", project_rebound_probe_url())
+    };
     let started = Instant::now();
     match client
         .get(&probe_url)
@@ -248,6 +260,10 @@ fn ping_github_proxy(client: &Client, proxy_prefix: &str) -> Option<u128> {
         }
         _ => None,
     }
+}
+
+fn project_rebound_probe_url() -> String {
+    core::PROJECT_REBOUND_RELEASE_URL.replace("{tag}", PROXY_PING_PROJECT_REBOUND_TAG)
 }
 
 fn response_counts_as_project_rebound_zip(mut response: Response) -> bool {
@@ -335,14 +351,18 @@ impl AppController {
 
     pub(super) fn sync_github_proxy_current_selection(&mut self) {
         let current = core::normalize_github_proxy_prefix(&self.ui.get_github_proxy_text());
-        let mut has_current = current.is_empty();
+        let mut has_current = false;
         let language = self.language();
         for index in 0..self.github_proxy_model.row_count() {
             let Some(mut row) = self.github_proxy_model.row_data(index) else {
                 continue;
             };
             let row_url = core::normalize_github_proxy_prefix(&row.url);
-            row.current = !current.is_empty() && row_url.eq_ignore_ascii_case(&current);
+            row.current = if current.is_empty() {
+                row_url.is_empty()
+            } else {
+                row_url.eq_ignore_ascii_case(&current)
+            };
             if row.current {
                 has_current = true;
             }
@@ -356,5 +376,39 @@ impl AppController {
             self.github_proxy_model
                 .push(proxy_untested_row(&current, &current, language));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn proxy_rows_include_direct_github_option() {
+        let rows = initial_github_proxy_rows("", 0);
+
+        assert_eq!(rows.first().map(|row| row.url.as_str()), Some(""));
+        assert_eq!(rows.first().map(|row| row.current), Some(true));
+        assert_eq!(rows.first().map(|row| row.latency.as_str()), Some("未测速"));
+    }
+
+    #[test]
+    fn proxy_rows_keep_current_proxy_after_direct_option() {
+        let current = "https://example.invalid/";
+        let rows = initial_github_proxy_rows(current, 0);
+
+        assert_eq!(rows.first().map(|row| row.url.as_str()), Some(""));
+        assert!(
+            rows.iter()
+                .any(|row| row.current && row.url.as_str() == current)
+        );
+    }
+
+    #[test]
+    fn project_rebound_probe_url_uses_concrete_release_tag() {
+        let url = project_rebound_probe_url();
+
+        assert!(!url.contains("{tag}"));
+        assert!(url.ends_with("/Release.zip"));
     }
 }
