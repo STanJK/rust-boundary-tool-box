@@ -77,10 +77,14 @@ impl AppController {
         app_prefs.language = i18n::normalize_language_preference(app_prefs.language);
         app_prefs.github_proxy_prefix =
             core::normalize_github_proxy_prefix(&app_prefs.github_proxy_prefix);
+        app_prefs.network_proxy_url =
+            core::normalize_network_proxy_url(&app_prefs.network_proxy_url);
         core.set_github_proxy_prefix(&app_prefs.github_proxy_prefix);
+        core.set_network_proxy_url(&app_prefs.network_proxy_url);
         let language_mode = app_prefs.language;
         let language = i18n::resolve_language(language_mode);
         let github_proxy_prefix = app_prefs.github_proxy_prefix.clone();
+        let network_proxy_url = app_prefs.network_proxy_url.clone();
         let vnt_prefs = app_prefs.vnt.clone();
         ui.set_language(language);
         ui.set_language_mode(language_mode);
@@ -225,6 +229,7 @@ impl AppController {
             .into(),
         );
         ui.set_github_proxy_text(github_proxy_prefix.into());
+        ui.set_network_proxy_text(network_proxy_url.into());
         ui.set_github_proxy_loading(false);
         ui.set_github_proxy_status_text(
             i18n::tr(
@@ -316,6 +321,14 @@ impl AppController {
                 controller
                     .borrow_mut()
                     .set_github_proxy_prefix(proxy.to_string());
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_network_proxy_changed(move |proxy| {
+                controller
+                    .borrow_mut()
+                    .set_network_proxy_url(proxy.to_string());
             });
         }
         {

@@ -12,7 +12,9 @@ use anyhow::{Context, Result, bail};
 use regex::Regex;
 use serde::Deserialize;
 
-use crate::core::{APP_VERSION, CREATE_NO_WINDOW, InstallProgress, ProgressReporter};
+use crate::core::{
+    APP_VERSION, CREATE_NO_WINDOW, InstallProgress, ProgressReporter, build_blocking_http_client,
+};
 
 const RELEASES_API: &str =
     "https://api.github.com/repos/LinchenFur/rust-boundary-tool-box/releases";
@@ -50,10 +52,12 @@ struct GitHubAsset {
 }
 
 /// 请求 GitHub 最新发布的 Release，并和当前版本比较。
-pub(crate) fn check_latest_release(target_win64: Option<&Path>) -> Result<UpdateCheckResult> {
-    let client = reqwest::blocking::Client::builder()
+pub(crate) fn check_latest_release(
+    target_win64: Option<&Path>,
+    network_proxy_url: &str,
+) -> Result<UpdateCheckResult> {
+    let client = build_blocking_http_client(network_proxy_url)?
         .timeout(Duration::from_secs(12))
-        .no_proxy()
         .build()
         .context("创建更新检查 HTTP 客户端失败")?;
     let text = client
@@ -142,6 +146,7 @@ pub(crate) fn download_release_asset(
     runtime_dir: &Path,
     fallback_dir: &Path,
     proxy_prefix: &str,
+    network_proxy_url: &str,
     progress: ProgressReporter,
 ) -> Result<PathBuf> {
     let Some(asset_url) = result.asset_url.as_deref() else {
@@ -160,7 +165,8 @@ pub(crate) fn download_release_asset(
         "测速下载代理",
         "正在测试 GitHub 代理节点速度。",
     );
-    let selection = crate::core::select_fastest_github_proxy(proxy_prefix, asset_url);
+    let selection =
+        crate::core::select_fastest_github_proxy(proxy_prefix, asset_url, network_proxy_url);
     let download_url = crate::core::proxied_github_url(&selection.prefix, asset_url);
     report_update_progress(
         &progress,
@@ -173,7 +179,13 @@ pub(crate) fn download_release_asset(
             selection.tested_count
         ),
     );
-    match download_asset_to_dir(&download_url, runtime_dir, &file_name, &progress) {
+    match download_asset_to_dir(
+        &download_url,
+        runtime_dir,
+        &file_name,
+        network_proxy_url,
+        &progress,
+    ) {
         Ok(path) => Ok(path),
         Err(primary_error) => {
             report_update_progress(
@@ -182,8 +194,14 @@ pub(crate) fn download_release_asset(
                 "下载更新",
                 format!("运行目录不可写，改存到下载缓存：{}", fallback_dir.display()),
             );
-            download_asset_to_dir(&download_url, fallback_dir, &file_name, &progress)
-                .with_context(|| format!("下载到运行目录失败：{primary_error}"))
+            download_asset_to_dir(
+                &download_url,
+                fallback_dir,
+                &file_name,
+                network_proxy_url,
+                &progress,
+            )
+            .with_context(|| format!("下载到运行目录失败：{primary_error}"))
         }
     }
 }
@@ -341,6 +359,7 @@ fn download_asset_to_dir(
     url: &str,
     dir: &Path,
     file_name: &str,
+    network_proxy_url: &str,
     progress: &ProgressReporter,
 ) -> Result<PathBuf> {
     fs::create_dir_all(dir).with_context(|| format!("创建下载目录失败：{}", dir.display()))?;
@@ -351,7 +370,7 @@ fn download_asset_to_dir(
             .with_context(|| format!("删除旧临时文件失败：{}", temp.display()))?;
     }
 
-    let mut response = reqwest::blocking::Client::builder()
+    let mut response = build_blocking_http_client(network_proxy_url)?
         .timeout(Duration::from_secs(180))
         .build()
         .context("创建更新下载 HTTP 客户端失败")?

@@ -16,17 +16,20 @@ impl AppController {
         );
         let tx = self.tx.clone();
         let target = self.current_target.clone();
-        thread::spawn(move || match check_latest_release(target.as_deref()) {
-            Ok(result) => {
-                let _ = tx.send(AppMessage::UpdateCheckFinished { result, automatic });
-            }
-            Err(error) => {
-                let _ = tx.send(AppMessage::UpdateCheckFailed {
-                    error: error.to_string(),
-                    automatic,
-                });
-            }
-        });
+        let network_proxy_url = self.core.network_proxy_url();
+        thread::spawn(
+            move || match check_latest_release(target.as_deref(), &network_proxy_url) {
+                Ok(result) => {
+                    let _ = tx.send(AppMessage::UpdateCheckFinished { result, automatic });
+                }
+                Err(error) => {
+                    let _ = tx.send(AppMessage::UpdateCheckFailed {
+                        error: error.to_string(),
+                        automatic,
+                    });
+                }
+            },
+        );
     }
 
     /// 后台下载已经检查到的新版本 exe，并安排替换当前程序后重启。
@@ -68,6 +71,7 @@ impl AppController {
         let fallback_dir = self.core.installer_home.join("downloads");
         let script_dir = self.core.installer_home.join("update");
         let proxy_prefix = self.core.github_proxy_prefix();
+        let network_proxy_url = self.core.network_proxy_url();
         let progress_tx = tx.clone();
         let progress = Arc::new(move |progress: InstallProgress| {
             let _ = progress_tx.send(AppMessage::InstallProgress(progress));
@@ -80,6 +84,7 @@ impl AppController {
                 &runtime_dir,
                 &fallback_dir,
                 &proxy_prefix,
+                &network_proxy_url,
                 download_progress,
             ) {
                 Ok(path) => match schedule_self_replace_and_restart(&path, &script_dir, progress) {

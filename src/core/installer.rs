@@ -5,6 +5,7 @@ use std::path::Path;
 use std::sync::{Arc, RwLock};
 
 use anyhow::{Context, Result};
+use reqwest::blocking::{Client, ClientBuilder};
 
 use super::util::{ensure_dir, now_text, resolve_installer_home};
 use super::*;
@@ -25,6 +26,7 @@ impl InstallerCore {
             installer_home,
             logger,
             github_proxy_prefix: Arc::new(RwLock::new(DEFAULT_GITHUB_PROXY_PREFIX.to_string())),
+            network_proxy_url: Arc::new(RwLock::new(String::new())),
         })
     }
 
@@ -48,6 +50,21 @@ impl InstallerCore {
     /// 返回当前 GitHub 下载代理前缀。
     pub fn github_proxy_prefix(&self) -> String {
         self.github_proxy_prefix
+            .read()
+            .map(|proxy| proxy.clone())
+            .unwrap_or_default()
+    }
+
+    /// 更新 Clash、v2rayN 等本地代理软件的 HTTP/SOCKS 地址；传空字符串代表不使用。
+    pub fn set_network_proxy_url(&self, value: &str) {
+        if let Ok(mut proxy) = self.network_proxy_url.write() {
+            *proxy = normalize_network_proxy_url(value);
+        }
+    }
+
+    /// 返回当前网络代理地址。
+    pub fn network_proxy_url(&self) -> String {
+        self.network_proxy_url
             .read()
             .map(|proxy| proxy.clone())
             .unwrap_or_default()
@@ -82,4 +99,36 @@ pub fn proxied_github_url(proxy_prefix: &str, url: &str) -> String {
     } else {
         url.to_string()
     }
+}
+
+pub fn normalize_network_proxy_url(value: &str) -> String {
+    let value = value.trim();
+    if value.is_empty() {
+        return String::new();
+    }
+    if value.contains("://") {
+        return value.to_string();
+    }
+    if value.chars().all(|ch| ch.is_ascii_digit()) {
+        return format!("http://127.0.0.1:{value}");
+    }
+    if value.starts_with("127.0.0.1:")
+        || value.starts_with("localhost:")
+        || value.starts_with("[::1]:")
+    {
+        return format!("http://{value}");
+    }
+    value.to_string()
+}
+
+pub fn build_blocking_http_client(network_proxy_url: &str) -> Result<ClientBuilder> {
+    let proxy_url = normalize_network_proxy_url(network_proxy_url);
+    let builder = Client::builder();
+    if proxy_url.is_empty() {
+        return Ok(builder);
+    }
+    Ok(builder.proxy(
+        reqwest::Proxy::all(&proxy_url)
+            .with_context(|| format!("代理软件地址无效：{proxy_url}"))?,
+    ))
 }

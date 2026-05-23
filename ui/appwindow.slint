@@ -75,6 +75,7 @@ export component AppWindow inherits Window {
     in-out property <bool> update_checking: false;
     in-out property <string> update_status_text: I18n.tr("更新：未检查", "Update: not checked", "更新: 未確認");
     in-out property <string> github_proxy_text: "";
+    in-out property <string> network_proxy_text: "";
     in-out property <[ProxyRow]> github_proxy_rows;
     in-out property <bool> github_proxy_loading: false;
     in-out property <string> github_proxy_status_text: "";
@@ -129,6 +130,7 @@ export component AppWindow inherits Window {
     callback refresh_servers_clicked();
     callback copy_server_address_clicked(address: string);
     callback github_proxy_changed(proxy: string);
+    callback network_proxy_changed(proxy: string);
     callback github_proxy_selected(proxy: string);
     callback open_github_proxy_dialog_clicked();
     callback refresh_github_proxies_clicked();
@@ -336,6 +338,7 @@ export component AppWindow inherits Window {
                     update_checking: root.update_checking;
                     update_status_text: root.update_status_text;
                     github_proxy_text <=> root.github_proxy_text;
+                    network_proxy_text <=> root.network_proxy_text;
                     github_proxy_loading: root.github_proxy_loading;
                     github_proxy_status_text: root.github_proxy_status_text;
                     language: root.language;
@@ -343,6 +346,7 @@ export component AppWindow inherits Window {
                     open_logs_clicked => { root.open_logs_clicked(); }
                     check_updates_clicked => { root.check_updates_clicked(); }
                     github_proxy_changed(proxy) => { root.github_proxy_changed(proxy); }
+                    network_proxy_changed(proxy) => { root.network_proxy_changed(proxy); }
                     open_github_proxy_dialog_clicked => { root.open_github_proxy_dialog_clicked(); }
                     refresh_github_proxies_clicked => { root.refresh_github_proxies_clicked(); }
                     language_changed(language) => { root.language_changed(language); }

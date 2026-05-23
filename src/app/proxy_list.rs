@@ -137,8 +137,9 @@ fn push_proxy_option(options: &mut Vec<String>, value: &str) {
 
 pub(crate) fn fetch_github_proxy_options(
     current: &str,
+    network_proxy_url: &str,
 ) -> Result<(Vec<GithubProxyOption>, usize, Option<String>)> {
-    let client = Client::builder()
+    let client = core::build_blocking_http_client(network_proxy_url)?
         .timeout(Duration::from_secs(12))
         .user_agent(format!("boundary-toolbox/{}", APP_VERSION))
         .build()
@@ -164,11 +165,11 @@ pub(crate) fn fetch_github_proxy_options(
         .collect::<Vec<_>>();
     let fetched_count = fetched.len();
     let urls = merge_github_proxy_urls(current, fetched);
-    let rows = ping_github_proxy_options(urls);
+    let rows = ping_github_proxy_options(urls, network_proxy_url);
     Ok((rows, fetched_count, response.update_time))
 }
 
-fn ping_github_proxy_options(urls: Vec<String>) -> Vec<GithubProxyOption> {
+fn ping_github_proxy_options(urls: Vec<String>, network_proxy_url: &str) -> Vec<GithubProxyOption> {
     if urls.is_empty() {
         return Vec::new();
     }
@@ -180,17 +181,22 @@ fn ping_github_proxy_options(urls: Vec<String>) -> Vec<GithubProxyOption> {
     let results = Arc::new(Mutex::new(vec![None; task_count]));
     let worker_count = task_count.clamp(1, PROXY_PING_WORKERS);
     let mut handles = Vec::with_capacity(worker_count);
+    let network_proxy_url = core::normalize_network_proxy_url(network_proxy_url);
 
     for _ in 0..worker_count {
         let queue = Arc::clone(&queue);
         let results = Arc::clone(&results);
+        let network_proxy_url = network_proxy_url.clone();
         handles.push(thread::spawn(move || {
-            let client = match Client::builder()
-                .timeout(PROXY_PING_TIMEOUT)
-                .user_agent(format!("boundary-toolbox/{}", APP_VERSION))
-                .redirect(reqwest::redirect::Policy::limited(3))
-                .build()
-            {
+            let client = match core::build_blocking_http_client(&network_proxy_url)
+                .map(|builder| builder.timeout(PROXY_PING_TIMEOUT))
+                .and_then(|builder| {
+                    builder
+                        .user_agent(format!("boundary-toolbox/{}", APP_VERSION))
+                        .redirect(reqwest::redirect::Policy::limited(3))
+                        .build()
+                        .context("创建 GitHub 代理测速 HTTP 客户端失败")
+                }) {
                 Ok(client) => client,
                 Err(_) => return,
             };
@@ -319,18 +325,21 @@ impl AppController {
         );
         let tx = self.tx.clone();
         let current = self.ui.get_github_proxy_text().to_string();
-        thread::spawn(move || match fetch_github_proxy_options(&current) {
-            Ok((rows, fetched_count, update_time)) => {
-                let _ = tx.send(AppMessage::GithubProxyRows {
-                    rows,
-                    fetched_count,
-                    update_time,
-                });
-            }
-            Err(error) => {
-                let _ = tx.send(AppMessage::GithubProxyRowsFailed(error.to_string()));
-            }
-        });
+        let network_proxy_url = self.core.network_proxy_url();
+        thread::spawn(
+            move || match fetch_github_proxy_options(&current, &network_proxy_url) {
+                Ok((rows, fetched_count, update_time)) => {
+                    let _ = tx.send(AppMessage::GithubProxyRows {
+                        rows,
+                        fetched_count,
+                        update_time,
+                    });
+                }
+                Err(error) => {
+                    let _ = tx.send(AppMessage::GithubProxyRowsFailed(error.to_string()));
+                }
+            },
+        );
     }
 
     /// 原地同步设置页 GitHub 代理弹窗列表。

@@ -94,7 +94,8 @@ impl InstallerCore {
             "查询字体版本",
             "正在读取 Maple Mono 最新 Release。",
         );
-        let asset = fetch_maple_font_asset()?;
+        let network_proxy_url = self.network_proxy_url();
+        let asset = fetch_maple_font_asset(&network_proxy_url)?;
         self.log(format!(
             "下载字体：{} / {}",
             asset.release_tag, asset.zip_name
@@ -136,7 +137,12 @@ impl InstallerCore {
             "测速下载代理",
             "正在测试 GitHub 代理节点速度。",
         );
-        let selection = select_fastest_github_proxy(&self.github_proxy_prefix(), &asset.zip_url);
+        let network_proxy_url = self.network_proxy_url();
+        let selection = select_fastest_github_proxy(
+            &self.github_proxy_prefix(),
+            &asset.zip_url,
+            &network_proxy_url,
+        );
         self.log(format!(
             "字体下载代理：{}；可用 {}/{}",
             selection.display_label(),
@@ -157,7 +163,7 @@ impl InstallerCore {
 
         let source_url = proxied_github_url(&selection.prefix, &asset.zip_url);
         report_font_progress(progress, 0.20, "读取字体目录", "正在读取远程字体包目录。");
-        let client = http_client()?;
+        let client = http_client(&network_proxy_url)?;
         let entries = fetch_remote_zip_entries(&client, &source_url)?;
         let selected = select_ui_font_entries(&entries)?;
         let mut installed = 0;
@@ -222,8 +228,8 @@ fn font_registry_contains(root: HKEY) -> Result<bool> {
     Ok(false)
 }
 
-fn fetch_maple_font_asset() -> Result<FontReleaseAsset> {
-    let text = download_text(MAPLE_FONT_LATEST_RELEASE_API)?;
+fn fetch_maple_font_asset(network_proxy_url: &str) -> Result<FontReleaseAsset> {
+    let text = download_text(MAPLE_FONT_LATEST_RELEASE_API, network_proxy_url)?;
     let release = serde_json::from_str::<GitHubRelease>(&text)
         .context("解析 Maple Mono 最新 Release 响应失败")?;
     let zip = release
@@ -244,16 +250,16 @@ fn fetch_maple_font_asset() -> Result<FontReleaseAsset> {
     })
 }
 
-fn http_client() -> Result<reqwest::blocking::Client> {
-    reqwest::blocking::Client::builder()
+fn http_client(network_proxy_url: &str) -> Result<reqwest::blocking::Client> {
+    build_blocking_http_client(network_proxy_url)?
         .timeout(Duration::from_secs(240))
         .user_agent(format!("boundary-toolbox/{}", APP_VERSION))
         .build()
         .context("创建字体下载 HTTP 客户端失败")
 }
 
-fn download_text(url: &str) -> Result<String> {
-    http_client()?
+fn download_text(url: &str, network_proxy_url: &str) -> Result<String> {
+    http_client(network_proxy_url)?
         .get(url)
         .header("Accept", "application/vnd.github+json")
         .send()

@@ -141,17 +141,25 @@ pub(crate) fn is_boundary_meta_server_online_item(name: &str) -> bool {
 /// 下载当前 ProjectRebound Release.zip。
 pub(crate) fn download_project_rebound_release(
     source_url: &str,
+    network_proxy_url: &str,
     progress: Option<DownloadProgress<'_>>,
     cancel: Option<&InstallCancelToken>,
 ) -> Result<Vec<u8>> {
-    download_bytes_with_progress(source_url, Duration::from_secs(90), progress, cancel)
-        .context("下载 ProjectRebound Release 失败")
+    download_bytes_with_progress(
+        source_url,
+        network_proxy_url,
+        Duration::from_secs(90),
+        progress,
+        cancel,
+    )
+    .context("下载 ProjectRebound Release 失败")
 }
 
 /// 下载 BoundaryMetaServer main 分支源码包。
 pub(crate) fn download_boundary_meta_server(
     cache_dir: &Path,
     source_url: &str,
+    network_proxy_url: &str,
     progress: Option<DownloadProgress<'_>>,
     cancel: Option<&InstallCancelToken>,
 ) -> Result<BoundaryMetaServerPackage> {
@@ -175,9 +183,14 @@ pub(crate) fn download_boundary_meta_server(
         }
     }
 
-    let bytes =
-        download_bytes_with_progress(source_url, Duration::from_secs(180), progress, cancel)
-            .context("下载 BoundaryMetaServer 失败")?;
+    let bytes = download_bytes_with_progress(
+        source_url,
+        network_proxy_url,
+        Duration::from_secs(180),
+        progress,
+        cancel,
+    )
+    .context("下载 BoundaryMetaServer 失败")?;
     check_download_cancel(cancel)?;
     if !boundary_meta_server_archive_valid(&bytes) {
         bail!("BoundaryMetaServer 压缩包结构无效：缺少 index.js。");
@@ -195,11 +208,12 @@ pub(crate) fn download_boundary_meta_server(
 /// 下载最新 LTS Node.js Windows zip，并用官方 SHASUMS256 校验。
 pub(crate) fn download_node_runtime(
     cache_dir: &Path,
+    network_proxy_url: &str,
     progress: Option<DownloadProgress<'_>>,
     cancel: Option<&InstallCancelToken>,
 ) -> Result<NodeRuntimePackage> {
     check_download_cancel(cancel)?;
-    let release = latest_node_lts_release()?;
+    let release = latest_node_lts_release(network_proxy_url)?;
     check_download_cancel(cancel)?;
     let arch = node_windows_arch()?;
     let file_key = format!("win-{arch}-zip");
@@ -210,7 +224,7 @@ pub(crate) fn download_node_runtime(
     let base_url = format!("https://nodejs.org/dist/{}/", release.version);
     let zip_url = format!("{base_url}{zip_name}");
     let shasums_url = format!("{base_url}SHASUMS256.txt");
-    let expected_sha = download_text(&shasums_url)
+    let expected_sha = download_text(&shasums_url, network_proxy_url)
         .ok()
         .and_then(|text| parse_shasum_for_file(&text, &zip_name));
     check_download_cancel(cancel)?;
@@ -237,8 +251,14 @@ pub(crate) fn download_node_runtime(
         }
     }
 
-    let bytes = download_bytes_with_progress(&zip_url, Duration::from_secs(240), progress, cancel)
-        .context("下载 Node.js 运行时失败")?;
+    let bytes = download_bytes_with_progress(
+        &zip_url,
+        network_proxy_url,
+        Duration::from_secs(240),
+        progress,
+        cancel,
+    )
+    .context("下载 Node.js 运行时失败")?;
     check_download_cancel(cancel)?;
     if let Some(expected) = expected_sha {
         let actual = compute_sha256_bytes(&bytes);
@@ -375,8 +395,9 @@ fn github_archive_relative_path(entry_name: &str) -> Option<PathBuf> {
     }
 }
 
-fn latest_node_lts_release() -> Result<NodeRelease> {
-    let text = download_text(NODEJS_DIST_INDEX_URL).context("请求 Node.js 版本索引失败")?;
+fn latest_node_lts_release(network_proxy_url: &str) -> Result<NodeRelease> {
+    let text = download_text(NODEJS_DIST_INDEX_URL, network_proxy_url)
+        .context("请求 Node.js 版本索引失败")?;
     let releases =
         serde_json::from_str::<Vec<NodeRelease>>(&text).context("解析 Node.js 版本索引失败")?;
     releases
@@ -410,8 +431,8 @@ fn parse_shasum_for_file(text: &str, file_name: &str) -> Option<String> {
     })
 }
 
-fn download_text(url: &str) -> Result<String> {
-    reqwest::blocking::Client::builder()
+fn download_text(url: &str, network_proxy_url: &str) -> Result<String> {
+    build_blocking_http_client(network_proxy_url)?
         .timeout(Duration::from_secs(30))
         .user_agent(format!("boundary-toolbox/{}", APP_VERSION))
         .build()?
@@ -426,12 +447,13 @@ fn download_text(url: &str) -> Result<String> {
 
 fn download_bytes_with_progress(
     url: &str,
+    network_proxy_url: &str,
     timeout: Duration,
     progress: Option<DownloadProgress<'_>>,
     cancel: Option<&InstallCancelToken>,
 ) -> Result<Vec<u8>> {
     check_download_cancel(cancel)?;
-    let mut response = reqwest::blocking::Client::builder()
+    let mut response = build_blocking_http_client(network_proxy_url)?
         .timeout(timeout)
         .user_agent(format!("boundary-toolbox/{}", APP_VERSION))
         .build()?

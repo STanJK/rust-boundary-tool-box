@@ -67,8 +67,10 @@ impl InstallerCore {
         report_install_progress(&progress, 0.04, "准备安装", "检查游戏 Win64 目录。");
         validate_win64_path(target_win64)?;
         check_install_cancel(&cancel)?;
+        let network_proxy_url = self.network_proxy_url();
         let pr_tag = fetch_project_rebound_latest_tag(
             &self.proxied_github_url(PROJECT_REBOUND_LATEST_RELEASE_API),
+            &network_proxy_url,
         )
         .unwrap_or_else(|_| "V0.8.0".to_string());
         let project_rebound_url =
@@ -91,6 +93,7 @@ impl InstallerCore {
         };
         let project_rebound_release = download_project_rebound_release(
             &project_rebound_url,
+            &network_proxy_url,
             Some(&project_download_progress),
             Some(&cancel),
         )?;
@@ -128,6 +131,7 @@ impl InstallerCore {
         let boundary_meta_server = download_boundary_meta_server(
             &self.installer_home.join("downloads"),
             &boundary_meta_server_url,
+            &network_proxy_url,
             Some(&meta_server_download_progress),
             Some(&cancel),
         )?;
@@ -153,6 +157,7 @@ impl InstallerCore {
         };
         let node_runtime = download_node_runtime(
             &self.installer_home.join("downloads"),
+            &network_proxy_url,
             Some(&node_download_progress),
             Some(&cancel),
         )?;
@@ -302,6 +307,7 @@ impl InstallerCore {
         check_install_cancel(&cancel)?;
         let project_rebound_version = fetch_project_rebound_latest_tag(
             &self.proxied_github_url(PROJECT_REBOUND_LATEST_RELEASE_API),
+            &self.network_proxy_url(),
         )
         .ok();
         if let Some(ref tag) = project_rebound_version {
@@ -663,8 +669,8 @@ struct GitHubReleaseTag {
 }
 
 /// 查询 ProjectRebound 最新稳定 Release tag。
-fn fetch_project_rebound_latest_tag(api_url: &str) -> Result<String> {
-    let client = reqwest::blocking::Client::builder()
+fn fetch_project_rebound_latest_tag(api_url: &str, network_proxy_url: &str) -> Result<String> {
+    let client = build_blocking_http_client(network_proxy_url)?
         .timeout(std::time::Duration::from_secs(12))
         .user_agent(format!("boundary-toolbox/{}", APP_VERSION))
         .build()

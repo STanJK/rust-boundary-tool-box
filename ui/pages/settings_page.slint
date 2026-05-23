@@ -116,6 +116,7 @@ export component SettingsPage inherits Rectangle {
     in property <bool> update_checking;
     in property <string> update_status_text;
     in-out property <string> github_proxy_text;
+    in-out property <string> network_proxy_text;
     in property <bool> github_proxy_loading;
     in property <string> github_proxy_status_text;
     in property <int> language;
@@ -123,6 +124,7 @@ export component SettingsPage inherits Rectangle {
     callback open_logs_clicked();
     callback check_updates_clicked();
     callback github_proxy_changed(proxy: string);
+    callback network_proxy_changed(proxy: string);
     callback open_github_proxy_dialog_clicked();
     callback refresh_github_proxies_clicked();
     callback language_changed(language: int);
@@ -145,7 +147,7 @@ export component SettingsPage inherits Rectangle {
 
                 form := Rectangle {
                     width: parent.width - 14px;
-                    height: 610px;
+                    height: 670px;
                     background: #00000000;
 
                     VerticalLayout {
@@ -195,6 +197,13 @@ export component SettingsPage inherits Rectangle {
                             placeholder: "https://git-proxy.cubland.icu/";
                             enabled: !busy;
                             edited(text) => { root.github_proxy_changed(text); }
+                        }
+
+                        TextField {
+                            text <=> root.network_proxy_text;
+                            placeholder: I18n.tr("代理软件地址，例如 http://127.0.0.1:7890", "Proxy app address, e.g. http://127.0.0.1:7890", "プロキシアプリのアドレス例 http://127.0.0.1:7890");
+                            enabled: !busy;
+                            edited(text) => { root.network_proxy_changed(text); }
                         }
 
                         Action {

@@ -57,8 +57,12 @@ struct GithubProxyPing {
 }
 
 /// 拉取所有公开代理节点并并发测速，返回当前下载最适合使用的节点。
-pub fn select_fastest_github_proxy(current: &str, probe_url: &str) -> GithubProxySelection {
-    let candidates = github_proxy_candidates(current);
+pub fn select_fastest_github_proxy(
+    current: &str,
+    probe_url: &str,
+    network_proxy_url: &str,
+) -> GithubProxySelection {
+    let candidates = github_proxy_candidates(current, network_proxy_url);
     if candidates.is_empty() {
         return GithubProxySelection {
             prefix: DEFAULT_GITHUB_PROXY_PREFIX.to_string(),
@@ -69,7 +73,7 @@ pub fn select_fastest_github_proxy(current: &str, probe_url: &str) -> GithubProx
     }
 
     let tested_count = candidates.len();
-    let pings = ping_github_proxies(candidates, probe_url);
+    let pings = ping_github_proxies(candidates, probe_url, network_proxy_url);
     let reachable = pings
         .iter()
         .filter(|item| item.latency_ms.is_some())
@@ -97,11 +101,11 @@ pub fn select_fastest_github_proxy(current: &str, probe_url: &str) -> GithubProx
     }
 }
 
-fn github_proxy_candidates(current: &str) -> Vec<String> {
+fn github_proxy_candidates(current: &str, network_proxy_url: &str) -> Vec<String> {
     let mut candidates = Vec::new();
     push_proxy_candidate(&mut candidates, current);
     push_proxy_candidate(&mut candidates, DEFAULT_GITHUB_PROXY_PREFIX);
-    if let Ok(fetched) = fetch_github_proxy_urls() {
+    if let Ok(fetched) = fetch_github_proxy_urls(network_proxy_url) {
         for url in fetched {
             push_proxy_candidate(&mut candidates, &url);
         }
@@ -109,8 +113,8 @@ fn github_proxy_candidates(current: &str) -> Vec<String> {
     candidates
 }
 
-fn fetch_github_proxy_urls() -> anyhow::Result<Vec<String>> {
-    let client = Client::builder()
+fn fetch_github_proxy_urls(network_proxy_url: &str) -> anyhow::Result<Vec<String>> {
+    let client = build_blocking_http_client(network_proxy_url)?
         .timeout(Duration::from_secs(12))
         .user_agent(format!("boundary-toolbox/{APP_VERSION}"))
         .build()?;
@@ -144,7 +148,11 @@ fn push_proxy_candidate(candidates: &mut Vec<String>, value: &str) {
     }
 }
 
-fn ping_github_proxies(candidates: Vec<String>, probe_url: &str) -> Vec<GithubProxyPing> {
+fn ping_github_proxies(
+    candidates: Vec<String>,
+    probe_url: &str,
+    network_proxy_url: &str,
+) -> Vec<GithubProxyPing> {
     let task_count = candidates.len();
     let queue = Arc::new(Mutex::new(
         candidates.into_iter().enumerate().collect::<VecDeque<_>>(),
@@ -152,18 +160,23 @@ fn ping_github_proxies(candidates: Vec<String>, probe_url: &str) -> Vec<GithubPr
     let results = Arc::new(Mutex::new(vec![None; task_count]));
     let worker_count = task_count.clamp(1, PROXY_PING_WORKERS);
     let mut handles = Vec::with_capacity(worker_count);
+    let network_proxy_url = normalize_network_proxy_url(network_proxy_url);
 
     for _ in 0..worker_count {
         let queue = Arc::clone(&queue);
         let results = Arc::clone(&results);
         let probe_url = probe_url.to_string();
+        let network_proxy_url = network_proxy_url.clone();
         handles.push(thread::spawn(move || {
-            let client = match Client::builder()
-                .timeout(PROXY_PING_TIMEOUT)
-                .user_agent(format!("boundary-toolbox/{APP_VERSION}"))
-                .redirect(reqwest::redirect::Policy::limited(3))
-                .build()
-            {
+            let client = match build_blocking_http_client(&network_proxy_url)
+                .map(|builder| builder.timeout(PROXY_PING_TIMEOUT))
+                .and_then(|builder| {
+                    builder
+                        .user_agent(format!("boundary-toolbox/{APP_VERSION}"))
+                        .redirect(reqwest::redirect::Policy::limited(3))
+                        .build()
+                        .map_err(anyhow::Error::from)
+                }) {
                 Ok(client) => client,
                 Err(_) => return,
             };

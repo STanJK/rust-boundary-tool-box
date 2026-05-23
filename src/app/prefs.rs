@@ -70,6 +70,8 @@ pub(crate) struct AppPrefs {
     #[serde(default = "default_github_proxy_prefix")]
     pub github_proxy_prefix: String,
     #[serde(default)]
+    pub network_proxy_url: String,
+    #[serde(default)]
     pub vnt: VntPrefs,
 }
 
@@ -79,6 +81,7 @@ impl Default for AppPrefs {
             language: default_language_preference(),
             language_default_migrated: true,
             github_proxy_prefix: default_github_proxy_prefix(),
+            network_proxy_url: String::new(),
             vnt: VntPrefs::default(),
         }
     }
@@ -139,6 +142,7 @@ impl AppPrefs {
         self.language = crate::app::i18n::normalize_language_preference(self.language);
         self.github_proxy_prefix =
             crate::core::normalize_github_proxy_prefix(&self.github_proxy_prefix);
+        self.network_proxy_url = crate::core::normalize_network_proxy_url(&self.network_proxy_url);
 
         let mut normalized = Vec::new();
         for option in std::iter::once(self.vnt.server_text.as_str())
@@ -280,6 +284,7 @@ mod tests {
             language: crate::app::i18n::LANGUAGE_ZH,
             language_default_migrated: false,
             github_proxy_prefix: String::new(),
+            network_proxy_url: String::new(),
             vnt: VntPrefs::default(),
         };
 
@@ -295,6 +300,7 @@ mod tests {
             language: crate::app::i18n::LANGUAGE_ZH,
             language_default_migrated: true,
             github_proxy_prefix: String::new(),
+            network_proxy_url: String::new(),
             vnt: VntPrefs::default(),
         };
 
