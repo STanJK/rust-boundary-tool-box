@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::env;
 use std::ffi::{OsStr, OsString};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::thread;
 use std::time::Duration;
@@ -447,32 +447,33 @@ impl InstallerCore {
         cancel: &InstallCancelToken,
     ) -> Result<()> {
         check_install_cancel(cancel)?;
+        let server_dir = canonical_existing_dir(server_dir, "BoundaryMetaServer 目录")?;
+        let node_exe = canonical_existing_file(node_exe, "node.exe")?;
         let node_dir = node_exe.parent().context("Node.js 运行时路径缺少父目录")?;
-        let npm_cli = node_dir
-            .join("node_modules")
-            .join("npm")
-            .join("bin")
-            .join("npm-cli.js");
-        if !node_exe.exists() {
-            bail!("安装登录服务器依赖失败：未找到 {}", node_exe.display());
-        }
-        if !npm_cli.exists() {
-            bail!("安装登录服务器依赖失败：Node.js 运行时缺少 npm-cli.js");
-        }
-        if !server_dir.join("package-lock.json").exists() {
-            bail!("安装登录服务器依赖失败：BoundaryMetaServer 缺少 package-lock.json");
-        }
+        let npm_cli = canonical_existing_file(
+            &node_dir
+                .join("node_modules")
+                .join("npm")
+                .join("bin")
+                .join("npm-cli.js"),
+            "npm-cli.js",
+        )?;
+        let package_lock =
+            canonical_existing_file(&server_dir.join("package-lock.json"), "package-lock.json")?;
 
         let npm_cache = self.installer_home.join("npm-cache");
         ensure_dir(&npm_cache)?;
-        let npm_path = npm_script_path(node_dir, server_dir);
+        let npm_path = npm_script_path(node_dir, &server_dir);
         self.log(format!(
-            "安装 BoundaryMetaServer npm 依赖：{}，registry={}",
+            "安装 BoundaryMetaServer npm 依赖：server={}，node={}，npm={}，lock={}，registry={}",
             server_dir.display(),
+            node_exe.display(),
+            npm_cli.display(),
+            package_lock.display(),
             NPM_REGISTRY_URL
         ));
-        let mut child = hidden_command(node_exe)
-            .current_dir(server_dir)
+        let mut child = hidden_command(&node_exe)
+            .current_dir(&server_dir)
             .arg(&npm_cli)
             .arg("ci")
             .arg("--omit=dev")
@@ -489,9 +490,12 @@ impl InstallerCore {
             .env("npm_config_replace_registry_host", "always")
             .env("npm_config_ignore_scripts", "true")
             .env("npm_config_scripts_prepend_node_path", "true")
-            .env("npm_config_node", node_exe)
-            .env("NODE", node_exe)
+            .env("npm_config_node", &node_exe)
+            .env("NODE", &node_exe)
             .env("PATH", npm_path)
+            .env_remove("NODE_OPTIONS")
+            .env_remove("NODE_PATH")
+            .env_remove("NPM_CONFIG_USERCONFIG")
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
@@ -517,8 +521,11 @@ impl InstallerCore {
         }
         if !status.success() {
             bail!(
-                "安装登录服务器依赖失败：{}",
-                command_output_text(&stdout, &stderr, status.code())
+                "安装登录服务器依赖失败：{}\n执行环境：node={}；npm={}；server={}",
+                command_output_text(&stdout, &stderr, status.code()),
+                node_exe.display(),
+                npm_cli.display(),
+                server_dir.display()
             );
         }
         for dependency in ["body-parser", "express", "protobufjs"] {
@@ -532,6 +539,36 @@ impl InstallerCore {
         }
         Ok(())
     }
+}
+
+fn canonical_existing_file(path: &Path, label: &str) -> Result<PathBuf> {
+    if !path.is_file() {
+        bail!(
+            "安装登录服务器依赖失败：{label} 不是有效文件：{}",
+            path.display()
+        );
+    }
+    path.canonicalize().with_context(|| {
+        format!(
+            "安装登录服务器依赖失败：解析 {label} 绝对路径失败：{}",
+            path.display()
+        )
+    })
+}
+
+fn canonical_existing_dir(path: &Path, label: &str) -> Result<PathBuf> {
+    if !path.is_dir() {
+        bail!(
+            "安装登录服务器依赖失败：{label} 不是有效目录：{}",
+            path.display()
+        );
+    }
+    path.canonicalize().with_context(|| {
+        format!(
+            "安装登录服务器依赖失败：解析 {label} 绝对路径失败：{}",
+            path.display()
+        )
+    })
 }
 
 fn check_install_cancel(cancel: &InstallCancelToken) -> Result<()> {
