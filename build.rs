@@ -256,14 +256,62 @@ fn icon_asset_candidates(manifest_dir: &Path, project_root: &Path) -> Vec<PathBu
     .collect()
 }
 
-/// 将生成的 ICO 嵌入为 Windows 可执行文件图标。
+/// 将生成的 ICO 和版本信息嵌入 Windows 可执行文件资源。
 fn embed_windows_icon(out_dir: &Path) -> Result<()> {
     let rc_path = out_dir.join("app_icon.rc");
     let mut rc_file =
         File::create(&rc_path).with_context(|| format!("create {}", rc_path.display()))?;
+    let version = env::var("CARGO_PKG_VERSION").context("missing CARGO_PKG_VERSION")?;
+    let (major, minor, patch, build) = windows_file_version_parts(&version)?;
     writeln!(rc_file, "1 ICON \"app_icon.ico\"")?;
+    writeln!(
+        rc_file,
+        r#"
+1 VERSIONINFO
+FILEVERSION {major},{minor},{patch},{build}
+PRODUCTVERSION {major},{minor},{patch},{build}
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS 0x40004L
+FILETYPE 0x1L
+FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404b0"
+        BEGIN
+            VALUE "CompanyName", "LinchenFur\0"
+            VALUE "FileDescription", "Boundary Community Toolbox\0"
+            VALUE "FileVersion", "{version}\0"
+            VALUE "InternalName", "boundary_toolbox.exe\0"
+            VALUE "OriginalFilename", "boundary_toolbox.exe\0"
+            VALUE "ProductName", "Boundary Community Toolbox\0"
+            VALUE "ProductVersion", "{version}\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0804, 1200
+    END
+END"#
+    )?;
     embed_resource::compile(&rc_path, embed_resource::NONE)
         .manifest_required()
         .map_err(|error| anyhow!("{error}"))?;
     Ok(())
+}
+
+fn windows_file_version_parts(version: &str) -> Result<(u16, u16, u16, u16)> {
+    let mut parts = version.split('.').map(|part| {
+        part.parse::<u16>()
+            .with_context(|| format!("invalid version part: {part}"))
+    });
+    let major = parts.next().transpose()?.unwrap_or(0);
+    let minor = parts.next().transpose()?.unwrap_or(0);
+    let patch = parts.next().transpose()?.unwrap_or(0);
+    let build = parts.next().transpose()?.unwrap_or(0);
+    if parts.next().is_some() {
+        bail!("too many version parts for Windows resource: {version}");
+    }
+    Ok((major, minor, patch, build))
 }
