@@ -447,10 +447,10 @@ impl InstallerCore {
         cancel: &InstallCancelToken,
     ) -> Result<()> {
         check_install_cancel(cancel)?;
-        let server_dir = canonical_existing_dir(server_dir, "BoundaryMetaServer 目录")?;
-        let node_exe = canonical_existing_file(node_exe, "node.exe")?;
+        let server_dir = node_compatible_existing_dir(server_dir, "BoundaryMetaServer 目录")?;
+        let node_exe = node_compatible_existing_file(node_exe, "node.exe")?;
         let node_dir = node_exe.parent().context("Node.js 运行时路径缺少父目录")?;
-        let npm_cli = canonical_existing_file(
+        let npm_cli = node_compatible_existing_file(
             &node_dir
                 .join("node_modules")
                 .join("npm")
@@ -458,8 +458,10 @@ impl InstallerCore {
                 .join("npm-cli.js"),
             "npm-cli.js",
         )?;
-        let package_lock =
-            canonical_existing_file(&server_dir.join("package-lock.json"), "package-lock.json")?;
+        let package_lock = node_compatible_existing_file(
+            &server_dir.join("package-lock.json"),
+            "package-lock.json",
+        )?;
 
         let npm_cache = self.installer_home.join("npm-cache");
         ensure_dir(&npm_cache)?;
@@ -474,6 +476,7 @@ impl InstallerCore {
         ));
         let mut child = hidden_command(&node_exe)
             .current_dir(&server_dir)
+            .arg("--")
             .arg(&npm_cli)
             .arg("ci")
             .arg("--omit=dev")
@@ -541,34 +544,53 @@ impl InstallerCore {
     }
 }
 
-fn canonical_existing_file(path: &Path, label: &str) -> Result<PathBuf> {
+fn node_compatible_existing_file(path: &Path, label: &str) -> Result<PathBuf> {
     if !path.is_file() {
         bail!(
             "安装登录服务器依赖失败：{label} 不是有效文件：{}",
             path.display()
         );
     }
-    path.canonicalize().with_context(|| {
+    let canonical = path.canonicalize().with_context(|| {
         format!(
             "安装登录服务器依赖失败：解析 {label} 绝对路径失败：{}",
             path.display()
         )
-    })
+    })?;
+    Ok(strip_windows_verbatim_prefix(&canonical))
 }
 
-fn canonical_existing_dir(path: &Path, label: &str) -> Result<PathBuf> {
+fn node_compatible_existing_dir(path: &Path, label: &str) -> Result<PathBuf> {
     if !path.is_dir() {
         bail!(
             "安装登录服务器依赖失败：{label} 不是有效目录：{}",
             path.display()
         );
     }
-    path.canonicalize().with_context(|| {
+    let canonical = path.canonicalize().with_context(|| {
         format!(
             "安装登录服务器依赖失败：解析 {label} 绝对路径失败：{}",
             path.display()
         )
-    })
+    })?;
+    Ok(strip_windows_verbatim_prefix(&canonical))
+}
+
+#[cfg(windows)]
+fn strip_windows_verbatim_prefix(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    if let Some(rest) = text.strip_prefix(r"\\?\") {
+        return PathBuf::from(rest);
+    }
+    path.to_path_buf()
+}
+
+#[cfg(not(windows))]
+fn strip_windows_verbatim_prefix(path: &Path) -> PathBuf {
+    path.to_path_buf()
 }
 
 fn check_install_cancel(cancel: &InstallCancelToken) -> Result<()> {
@@ -755,5 +777,17 @@ mod tests {
         let (bytes, _, _) = GBK.encode("'node' 不是内部或外部命令");
 
         assert!(decode_process_output(&bytes).contains("不是内部或外部命令"));
+    }
+
+    #[test]
+    fn strips_windows_verbatim_prefix_for_node() {
+        assert_eq!(
+            strip_windows_verbatim_prefix(Path::new(r"\\?\E:\Boundary\nodejs\node.exe")),
+            PathBuf::from(r"E:\Boundary\nodejs\node.exe")
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix(Path::new(r"\\?\UNC\server\share\node.exe")),
+            PathBuf::from(r"\\server\share\node.exe")
+        );
     }
 }
