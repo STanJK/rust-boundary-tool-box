@@ -79,12 +79,17 @@ export component ProxyLine inherits Rectangle {
     in property <bool> current: false;
     callback selected();
 
+    property <bool> auto-select: url == "__boundary_toolbox_auto_select_proxy__";
     property <bool> direct: url == "";
-    property <string> display-url: direct ? I18n.tr("直连 GitHub", "Direct GitHub", "GitHub へ直接接続") : url;
-    property <string> display-sub: direct
+    property <string> display-url: auto-select
+        ? I18n.tr("自动选择", "Auto Select", "自動選択")
+        : (direct ? I18n.tr("直连 GitHub", "Direct GitHub", "GitHub へ直接接続") : url);
+    property <string> display-sub: auto-select
+        ? I18n.tr("自动测速并使用最快节点", "Test and use the fastest node", "測定して最速ノードを使用")
+        : (direct
         ? I18n.tr("不使用下载代理", "Do not use a download proxy", "ダウンロードプロキシを使いません")
-        : status-text;
-    property <brush> accent: current ? #9ef0b5 : (state == 1 ? #a8d8ff : (state == 2 ? #ffb4ab : #f6c76d));
+        : status-text);
+    property <brush> accent: auto-select ? #9be7c6 : (current ? #9ef0b5 : (state == 1 ? #a8d8ff : (state == 2 ? #ffb4ab : #f6c76d)));
     property <brush> fill: current ? #0c2b1b : (touch.has-hover ? #161f2a : #0f131a);
     property <string> status-text: current
         ? I18n.tr("当前使用", "Current", "使用中")

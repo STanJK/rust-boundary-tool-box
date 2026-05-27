@@ -256,6 +256,7 @@ impl AppController {
         ui.set_vnt_network_code(vnt_prefs.network_code.into());
         ui.set_vnt_password(vnt_prefs.password.into());
         ui.set_vnt_no_tun(vnt_prefs.no_tun);
+        ui.set_vnt_no_punch(vnt_prefs.no_punch);
         ui.set_vnt_compress(vnt_prefs.compress);
         ui.set_vnt_rtx(vnt_prefs.rtx);
         ui.set_vnt_busy(false);
@@ -285,6 +286,7 @@ impl AppController {
             app_prefs,
             is_admin,
             install_cancel: None,
+            auto_select_github_proxy_after_refresh: false,
             pending_dialog_action: PendingDialogAction::None,
         }));
 
@@ -354,7 +356,9 @@ impl AppController {
         {
             let controller = Rc::clone(controller);
             app.on_refresh_github_proxies_clicked(move || {
-                controller.borrow_mut().start_refresh_github_proxy_list();
+                controller
+                    .borrow_mut()
+                    .start_refresh_github_proxy_list(false);
             });
         }
         {
@@ -620,7 +624,7 @@ impl AppController {
     pub(super) fn initialize(&mut self) {
         let installing_font = self.start_ui_font_check();
         self.refresh_target_from_mode(true);
-        self.start_refresh_github_proxy_list();
+        self.start_refresh_github_proxy_list(false);
         self.start_refresh_servers();
         self.start_system_check();
         if !installing_font {

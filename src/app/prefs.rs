@@ -33,6 +33,8 @@ pub(crate) struct VntPrefs {
     #[serde(default)]
     pub no_tun: bool,
     #[serde(default)]
+    pub no_punch: bool,
+    #[serde(default)]
     pub compress: bool,
     #[serde(default)]
     pub rtx: bool,
@@ -46,6 +48,7 @@ impl Default for VntPrefs {
             network_code: String::new(),
             password: String::new(),
             no_tun: false,
+            no_punch: false,
             compress: false,
             rtx: false,
         }

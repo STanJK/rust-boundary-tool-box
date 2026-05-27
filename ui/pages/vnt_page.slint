@@ -9,13 +9,13 @@ import { I18n } from "../i18n.slint";
 
 // 页面 5：VNT 虚拟局域网设置和状态展示。
 export component VntPage inherits Rectangle {
-    private property <bool> page_locked: true;
     in-out property <string> vnt_server_text;
     in-out property <string> vnt_new_server_text;
     in property <[string]> vnt_server_options;
     in-out property <string> vnt_network_code;
     in-out property <string> vnt_password;
     in-out property <bool> vnt_no_tun;
+    in-out property <bool> vnt_no_punch;
     in-out property <bool> vnt_compress;
     in-out property <bool> vnt_rtx;
     in property <bool> vnt_busy;
@@ -35,18 +35,20 @@ export component VntPage inherits Rectangle {
     callback vnt_settings_changed();
 
     HorizontalLayout {
+        x: 0px;
+        y: 0px;
         width: parent.width;
         height: parent.height;
-        spacing: 16px;
+        spacing: 14px;
 
         Panel {
-            width: 420px;
+            width: 390px;
             vertical-stretch: 1;
-            radius: 26px;
+            radius: 22px;
 
             VerticalLayout {
-                padding: 22px;
-                spacing: 12px;
+                padding: 18px;
+                spacing: 10px;
 
                 TitleBlock {
                     title: I18n.tr("联机", "Network", "ネットワーク");
@@ -56,7 +58,7 @@ export component VntPage inherits Rectangle {
                 }
 
                 InfoBox {
-                    box-height: 78px;
+                    box-height: 68px;
                     label: I18n.tr("状态", "STATUS", "状態");
                     value: vnt_status_text + "\n" + vnt_detail_text;
                     accent: vnt_running ? #9ef0b5 : (vnt_busy ? #f6c76d : #a8d8ff);
@@ -69,13 +71,13 @@ export component VntPage inherits Rectangle {
 
                     form := Rectangle {
                         width: parent.width - 14px;
-                        height: 390px;
+                        height: 442px;
                         background: #00000000;
 
                         VerticalLayout {
                             width: parent.width;
                             height: parent.height;
-                            spacing: 8px;
+                            spacing: 7px;
 
                             Txt {
                                 text: I18n.tr("服务器地址", "Server Address", "サーバーアドレス");
@@ -95,8 +97,8 @@ export component VntPage inherits Rectangle {
                             }
 
                             HorizontalLayout {
-                                height: 46px;
-                                spacing: 10px;
+                                height: 44px;
+                                spacing: 8px;
 
                                 TextField {
                                     horizontal-stretch: 1;
@@ -112,7 +114,7 @@ export component VntPage inherits Rectangle {
 
                                 Action {
                                     width: 86px;
-                                    height: 46px;
+                                    height: 44px;
                                     label: I18n.tr("添加", "Add", "追加");
                                     sub: "";
                                     enabled: !vnt_running && !vnt_busy && vnt_new_server_text != "";
@@ -161,8 +163,8 @@ export component VntPage inherits Rectangle {
                             }
 
                             VerticalLayout {
-                                height: 104px;
-                                spacing: 8px;
+                                height: 156px;
+                                spacing: 6px;
 
                                 OptionSwitch {
                                     enabled: !vnt_running && !vnt_busy;
@@ -178,9 +180,23 @@ export component VntPage inherits Rectangle {
                                     }
                                 }
 
+                                OptionSwitch {
+                                    enabled: !vnt_running && !vnt_busy;
+                                    checked: vnt_no_punch;
+                                    on-label: I18n.tr("中转连接", "Relay", "リレー接続");
+                                    off-label: I18n.tr("P2P 直连", "P2P Direct", "P2P 直接");
+                                    sub: vnt_no_punch
+                                        ? I18n.tr("关闭打洞，使用服务器中转", "Disable punching and relay through the server", "パンチングを無効化しサーバー経由")
+                                        : I18n.tr("优先直连，失败时自动回落", "Prefer direct, fall back automatically", "直接接続を優先し自動フォールバック");
+                                    toggled(value) => {
+                                        root.vnt_no_punch = value;
+                                        root.vnt_settings_changed();
+                                    }
+                                }
+
                                 HorizontalLayout {
                                     height: 48px;
-                                    spacing: 8px;
+                                    spacing: 6px;
 
                                     OptionSwitch {
                                         horizontal-stretch: 1;
@@ -248,11 +264,11 @@ export component VntPage inherits Rectangle {
         Panel {
             horizontal-stretch: 1;
             vertical-stretch: 1;
-            radius: 26px;
+            radius: 22px;
 
             VerticalLayout {
-                padding: 24px;
-                spacing: 14px;
+                padding: 20px;
+                spacing: 12px;
 
                 HorizontalLayout {
                     height: 50px;
@@ -275,12 +291,12 @@ export component VntPage inherits Rectangle {
                 }
 
                 HorizontalLayout {
-                    height: 76px;
-                    spacing: 12px;
+                    height: 72px;
+                    spacing: 10px;
 
                     InfoBox {
                         horizontal-stretch: 1;
-                        box-height: 76px;
+                        box-height: 72px;
                         label: I18n.tr("虚拟 IP", "VIRTUAL IP", "仮想 IP");
                         value: vnt_ip_text;
                         accent: vnt_running ? #9ef0b5 : #54617a;
@@ -288,20 +304,15 @@ export component VntPage inherits Rectangle {
 
                     InfoBox {
                         horizontal-stretch: 1;
-                        box-height: 76px;
+                        box-height: 72px;
                         label: I18n.tr("服务器", "SERVER", "サーバー");
                         value: vnt_server_status_text;
                         accent: vnt_running ? #a8d8ff : #54617a;
                     }
-                }
-
-                HorizontalLayout {
-                    height: 76px;
-                    spacing: 12px;
 
                     InfoBox {
                         horizontal-stretch: 1;
-                        box-height: 76px;
+                        box-height: 72px;
                         label: I18n.tr("网络", "NETWORK", "ネットワーク");
                         value: vnt_network_code == "" ? "-" : vnt_network_code;
                         accent: #d7c4ff;
@@ -309,7 +320,7 @@ export component VntPage inherits Rectangle {
 
                     InfoBox {
                         horizontal-stretch: 1;
-                        box-height: 76px;
+                        box-height: 72px;
                         label: I18n.tr("NAT 类型", "NAT", "NAT 種別");
                         value: vnt_nat_text;
                         accent: #f6c76d;
@@ -318,16 +329,16 @@ export component VntPage inherits Rectangle {
 
                 VerticalLayout {
                     vertical-stretch: 1;
-                    spacing: 12px;
+                    spacing: 10px;
 
                     Panel {
-                        height: 190px;
+                        height: 150px;
                         fill: #0f131a;
-                        radius: 18px;
+                        radius: 16px;
 
                         VerticalLayout {
-                            padding: 14px;
-                            spacing: 8px;
+                            padding: 12px;
+                            spacing: 6px;
 
                             HorizontalLayout {
                                 height: 34px;
@@ -368,11 +379,11 @@ export component VntPage inherits Rectangle {
                     Panel {
                         vertical-stretch: 1;
                         fill: #0f131a;
-                        radius: 18px;
+                        radius: 16px;
 
                         VerticalLayout {
-                            padding: 14px;
-                            spacing: 8px;
+                            padding: 12px;
+                            spacing: 6px;
 
                             HorizontalLayout {
                                 height: 34px;
@@ -411,39 +422,6 @@ export component VntPage inherits Rectangle {
                     }
                 }
             }
-        }
-    }
-
-    if page_locked : Rectangle {
-        width: parent.width;
-        height: parent.height;
-        background: #0b0e13b8;
-
-        Rectangle {
-            width: min(parent.width - 96px, 560px);
-            height: 170px;
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            border-radius: 28px;
-            border-width: 1px;
-            border-color: #62e2c155;
-            background: #101721aa;
-
-            Txt {
-                width: parent.width;
-                height: parent.height;
-                text: I18n.tr("暂未开放", "Not Available Yet", "未公開");
-                color: #eef4fbc8;
-                font-size: 54px;
-                font-weight: 900;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-        }
-
-        blocker := TouchArea {
-            width: parent.width;
-            height: parent.height;
         }
     }
 }

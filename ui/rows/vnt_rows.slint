@@ -8,17 +8,18 @@ export component VntPeerLine inherits Rectangle {
     in property <string> detail;
     in property <bool> online: false;
 
-    height: 70px;
+    height: 62px;
     background: #00000000;
 
     Rectangle {
         width: parent.width;
-        height: 64px;
+        height: 56px;
         y: 3px;
         border-radius: 15px;
         border-width: 1px;
         border-color: online ? #9ef0b5 : #344056;
         background: online ? #0c2b1b : #0f131a;
+        clip: true;
 
         HorizontalLayout {
             padding-left: 14px;
@@ -46,7 +47,7 @@ export component VntPeerLine inherits Rectangle {
                 Txt {
                     text: name;
                     color: #eef4fb;
-                    font-size: 14px;
+                    font-size: 13px;
                     font-weight: 800;
                     horizontal-stretch: 1;
                     wrap: no-wrap;
@@ -55,7 +56,7 @@ export component VntPeerLine inherits Rectangle {
                 Txt {
                     text: address == "" ? detail : (detail == "" ? address : address + "  /  " + detail);
                     color: online ? #b9f6c9 : #95a3b8;
-                    font-size: 12px;
+                    font-size: 11px;
                     font-weight: 500;
                     horizontal-stretch: 1;
                     wrap: no-wrap;
@@ -91,17 +92,18 @@ export component VntServerLine inherits Rectangle {
     in property <string> detail;
     in property <bool> online: false;
 
-    height: 76px;
+    height: 68px;
     background: #00000000;
 
     Rectangle {
         width: parent.width;
-        height: 70px;
+        height: 62px;
         y: 3px;
         border-radius: 15px;
         border-width: 1px;
         border-color: online ? #9ef0b5 : #344056;
         background: online ? #0c2b1b : #0f131a;
+        clip: true;
 
         HorizontalLayout {
             padding-left: 14px;
@@ -129,7 +131,7 @@ export component VntServerLine inherits Rectangle {
                 Txt {
                     text: name;
                     color: #eef4fb;
-                    font-size: 14px;
+                    font-size: 13px;
                     font-weight: 800;
                     horizontal-stretch: 1;
                     wrap: no-wrap;
@@ -138,7 +140,7 @@ export component VntServerLine inherits Rectangle {
                 Txt {
                     text: address;
                     color: #95a3b8;
-                    font-size: 12px;
+                    font-size: 11px;
                     font-weight: 500;
                     horizontal-stretch: 1;
                     wrap: no-wrap;

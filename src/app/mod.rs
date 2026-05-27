@@ -56,7 +56,10 @@ use diagnostics::{
 };
 use dialogs::estimate_dialog_text_lines;
 use prefs::{AppPrefs, VntPrefs};
-use proxy_list::{GithubProxyOption, initial_github_proxy_rows, proxy_options_to_rows};
+use proxy_list::{
+    GithubProxyOption, fastest_github_proxy_url, initial_github_proxy_rows,
+    is_auto_select_github_proxy_url, proxy_options_to_rows,
+};
 use server_list::{RemoteServer, fetch_servers, server_placeholder_row, server_to_row};
 use update::{
     UpdateCheckResult, check_latest_release, download_release_asset,
@@ -175,5 +178,6 @@ struct AppController {
     app_prefs: AppPrefs,
     is_admin: bool,
     install_cancel: Option<InstallCancelToken>,
+    auto_select_github_proxy_after_refresh: bool,
     pending_dialog_action: PendingDialogAction,
 }

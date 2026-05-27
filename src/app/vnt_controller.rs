@@ -39,7 +39,7 @@ impl AppController {
             no_tun: self.ui.get_vnt_no_tun(),
             compress: self.ui.get_vnt_compress(),
             rtx: self.ui.get_vnt_rtx(),
-            no_punch: false,
+            no_punch: self.ui.get_vnt_no_punch(),
         };
         let tx = self.tx.clone();
         let sink = Arc::new(move |event| {
@@ -232,6 +232,7 @@ impl AppController {
             network_code: self.ui.get_vnt_network_code().trim().to_string(),
             password: self.ui.get_vnt_password().to_string(),
             no_tun: self.ui.get_vnt_no_tun(),
+            no_punch: self.ui.get_vnt_no_punch(),
             compress: self.ui.get_vnt_compress(),
             rtx: self.ui.get_vnt_rtx(),
         }
@@ -259,6 +260,10 @@ impl AppController {
 
     /// 从代理选择弹窗选中节点后写回设置并关闭弹窗。
     pub(super) fn select_github_proxy_from_dialog(&mut self, proxy: String) {
+        if is_auto_select_github_proxy_url(&proxy) {
+            self.auto_select_github_proxy_from_dialog();
+            return;
+        }
         let normalized = core::normalize_github_proxy_prefix(&proxy);
         self.ui.set_github_proxy_text(normalized.clone().into());
         self.set_github_proxy_prefix(normalized);

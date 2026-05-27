@@ -87,6 +87,7 @@ export component AppWindow inherits Window {
     in-out property <string> vnt_network_code: "";
     in-out property <string> vnt_password: "";
     in-out property <bool> vnt_no_tun: false;
+    in-out property <bool> vnt_no_punch: false;
     in-out property <bool> vnt_compress: false;
     in-out property <bool> vnt_rtx: false;
     in-out property <bool> vnt_busy: false;
@@ -304,6 +305,7 @@ export component AppWindow inherits Window {
                     vnt_network_code <=> root.vnt_network_code;
                     vnt_password <=> root.vnt_password;
                     vnt_no_tun <=> root.vnt_no_tun;
+                    vnt_no_punch <=> root.vnt_no_punch;
                     vnt_compress <=> root.vnt_compress;
                     vnt_rtx <=> root.vnt_rtx;
                     vnt_busy: root.vnt_busy;

@@ -218,6 +218,11 @@ impl AppController {
                     update_time,
                 } => {
                     self.ui.set_github_proxy_loading(false);
+                    let auto_select = self.auto_select_github_proxy_after_refresh;
+                    self.auto_select_github_proxy_after_refresh = false;
+                    let auto_selected_proxy = auto_select
+                        .then(|| fastest_github_proxy_url(&rows))
+                        .flatten();
                     let rows = proxy_options_to_rows(
                         &rows,
                         &self.ui.get_github_proxy_text(),
@@ -240,9 +245,22 @@ impl AppController {
                         fetched_count,
                         update_time
                     ));
+                    if let Some(proxy) = auto_selected_proxy {
+                        self.apply_auto_selected_github_proxy(proxy);
+                    } else if auto_select {
+                        self.ui.set_github_proxy_status_text(
+                            self.tr(
+                                "代理列表：没有可用节点",
+                                "Proxy list: no available nodes",
+                                "プロキシ一覧: 利用可能なノードがありません",
+                            )
+                            .into(),
+                        );
+                    }
                 }
                 AppMessage::GithubProxyRowsFailed(error) => {
                     self.ui.set_github_proxy_loading(false);
+                    self.auto_select_github_proxy_after_refresh = false;
                     self.ui.set_github_proxy_status_text(
                         self.tr(
                             "代理列表：刷新失败",

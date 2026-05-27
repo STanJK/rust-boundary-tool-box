@@ -20,6 +20,7 @@ const PROXY_PING_PROJECT_REBOUND_TAG: &str = "V0.8.0";
 const PROXY_STATE_UNTESTED: i32 = 0;
 const PROXY_STATE_OK: i32 = 1;
 const PROXY_STATE_FAILED: i32 = 2;
+const AUTO_SELECT_PROXY_URL: &str = "__boundary_toolbox_auto_select_proxy__";
 
 #[derive(Debug, Deserialize)]
 struct GithubProxyResponse {
@@ -52,12 +53,33 @@ impl GithubProxyOption {
     }
 }
 
+pub(crate) fn fastest_github_proxy_url(options: &[GithubProxyOption]) -> Option<String> {
+    options
+        .iter()
+        .filter(|option| option.state == PROXY_STATE_OK)
+        .filter_map(|option| {
+            option
+                .latency_ms
+                .map(|latency| (latency, option.url.clone()))
+        })
+        .min_by_key(|(latency, _)| *latency)
+        .map(|(_, url)| url)
+}
+
+pub(crate) fn is_auto_select_github_proxy_url(url: &str) -> bool {
+    url == AUTO_SELECT_PROXY_URL
+}
+
 pub(crate) fn initial_github_proxy_rows(current: &str, language: i32) -> Vec<ProxyRow> {
-    merge_github_proxy_urls(current, Vec::new())
-        .into_iter()
-        .map(GithubProxyOption::untested)
-        .map(|option| proxy_option_to_row(&option, current, language))
-        .collect()
+    let mut rows = Vec::new();
+    rows.push(auto_select_proxy_row(language));
+    rows.extend(
+        merge_github_proxy_urls(current, Vec::new())
+            .into_iter()
+            .map(GithubProxyOption::untested)
+            .map(|option| proxy_option_to_row(&option, current, language)),
+    );
+    rows
 }
 
 pub(crate) fn proxy_untested_row(url: &str, current: &str, language: i32) -> ProxyRow {
@@ -73,10 +95,23 @@ pub(crate) fn proxy_options_to_rows(
     current: &str,
     language: i32,
 ) -> Vec<ProxyRow> {
-    options
-        .iter()
-        .map(|option| proxy_option_to_row(option, current, language))
-        .collect()
+    let mut rows = Vec::new();
+    rows.push(auto_select_proxy_row(language));
+    rows.extend(
+        options
+            .iter()
+            .map(|option| proxy_option_to_row(option, current, language)),
+    );
+    rows
+}
+
+fn auto_select_proxy_row(language: i32) -> ProxyRow {
+    ProxyRow {
+        url: AUTO_SELECT_PROXY_URL.into(),
+        latency: i18n::tr(language, "推荐", "Recommended", "推奨").into(),
+        state: PROXY_STATE_UNTESTED,
+        current: false,
+    }
 }
 
 fn proxy_option_to_row(option: &GithubProxyOption, current: &str, language: i32) -> ProxyRow {
@@ -242,10 +277,31 @@ fn ping_github_proxy_options(urls: Vec<String>, network_proxy_url: &str) -> Vec<
             .map(|results| results.clone())
             .unwrap_or_default(),
     };
-    results
+    let mut options = results
         .drain(..)
         .flatten()
-        .collect::<Vec<GithubProxyOption>>()
+        .collect::<Vec<GithubProxyOption>>();
+    sort_github_proxy_options_by_latency(&mut options);
+    options
+}
+
+fn sort_github_proxy_options_by_latency(options: &mut [GithubProxyOption]) {
+    options.sort_by(|left, right| {
+        proxy_sort_key(left)
+            .cmp(&proxy_sort_key(right))
+            .then_with(|| left.url.cmp(&right.url))
+    });
+}
+
+fn proxy_sort_key(option: &GithubProxyOption) -> (i32, u128) {
+    if option.url.is_empty() {
+        return (0, 0);
+    }
+    match (option.state, option.latency_ms) {
+        (PROXY_STATE_OK, Some(ms)) => (1, ms),
+        (PROXY_STATE_UNTESTED, _) => (2, u128::MAX),
+        _ => (3, u128::MAX),
+    }
 }
 
 fn ping_github_proxy(client: &Client, proxy_prefix: &str) -> Option<u128> {
@@ -310,17 +366,29 @@ fn status_counts_as_reachable(status: StatusCode) -> bool {
 
 impl AppController {
     /// 从 github.akams.cn 对应 API 刷新 GitHub 代理节点列表并测速。
-    pub(super) fn start_refresh_github_proxy_list(&mut self) {
+    pub(super) fn start_refresh_github_proxy_list(&mut self, auto_select_after_refresh: bool) {
         if self.ui.get_github_proxy_loading() {
+            if auto_select_after_refresh {
+                self.auto_select_github_proxy_after_refresh = true;
+            }
             return;
         }
+        self.auto_select_github_proxy_after_refresh = auto_select_after_refresh;
         self.ui.set_github_proxy_loading(true);
         self.ui.set_github_proxy_status_text(
-            self.tr(
-                "代理列表：多线程测速中...",
-                "Proxy list: testing with multiple threads...",
-                "プロキシ一覧: マルチスレッド測定中...",
-            )
+            if auto_select_after_refresh {
+                self.tr(
+                    "代理列表：测速后自动选择最快节点...",
+                    "Proxy list: testing, then selecting the fastest node...",
+                    "プロキシ一覧: 測定後に最速ノードを選択します...",
+                )
+            } else {
+                self.tr(
+                    "代理列表：多线程测速中...",
+                    "Proxy list: testing with multiple threads...",
+                    "プロキシ一覧: マルチスレッド測定中...",
+                )
+            }
             .into(),
         );
         let tx = self.tx.clone();
@@ -340,6 +408,67 @@ impl AppController {
                 }
             },
         );
+    }
+
+    pub(super) fn auto_select_github_proxy_from_dialog(&mut self) {
+        let options = self.current_tested_github_proxy_options();
+        if let Some(url) = fastest_github_proxy_url(&options) {
+            self.apply_auto_selected_github_proxy(url);
+            return;
+        }
+        self.start_refresh_github_proxy_list(true);
+    }
+
+    pub(super) fn apply_auto_selected_github_proxy(&mut self, proxy: String) {
+        let normalized = core::normalize_github_proxy_prefix(&proxy);
+        self.ui.set_github_proxy_text(normalized.clone().into());
+        self.set_github_proxy_prefix(normalized.clone());
+        self.ui.set_show_github_proxy_dialog(false);
+        let label = if normalized.is_empty() {
+            self.tr("直连 GitHub", "Direct GitHub", "GitHub へ直接接続")
+                .to_string()
+        } else {
+            normalized
+        };
+        self.ui.set_github_proxy_status_text(
+            format!(
+                "{}{label}",
+                self.tr(
+                    "代理列表：已自动选择 ",
+                    "Proxy list: auto selected ",
+                    "プロキシ一覧: 自動選択 "
+                )
+            )
+            .into(),
+        );
+        self.append_log(&format!(
+            "[{}] 已自动选择下载代理：{}",
+            core::now_text(),
+            label
+        ));
+    }
+
+    fn current_tested_github_proxy_options(&self) -> Vec<GithubProxyOption> {
+        let mut options = Vec::new();
+        for index in 0..self.github_proxy_model.row_count() {
+            let Some(row) = self.github_proxy_model.row_data(index) else {
+                continue;
+            };
+            if row.state != PROXY_STATE_OK {
+                continue;
+            }
+            let latency_ms = row
+                .latency
+                .trim()
+                .strip_suffix(" ms")
+                .and_then(|value| value.parse::<u128>().ok());
+            options.push(GithubProxyOption {
+                url: core::normalize_github_proxy_prefix(&row.url),
+                latency_ms,
+                state: row.state,
+            });
+        }
+        options
     }
 
     /// 原地同步设置页 GitHub 代理弹窗列表。
