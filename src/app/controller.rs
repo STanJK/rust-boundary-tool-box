@@ -289,6 +289,7 @@ impl AppController {
             auto_select_github_proxy_after_refresh: false,
             pending_dialog_action: PendingDialogAction::None,
         }));
+        controller.borrow().initialize_tutorial_state();
 
         // 端口监控会立即启动；目标目录相关检查只在用户执行诊断操作时运行。
         spawn_port_thread(
@@ -336,7 +337,11 @@ impl AppController {
         {
             let controller = Rc::clone(controller);
             app.on_open_github_proxy_dialog_clicked(move || {
-                controller.borrow().ui.set_show_github_proxy_dialog(true);
+                let controller = controller.borrow_mut();
+                controller.ui.set_show_github_proxy_dialog(true);
+                if controller.ui.get_tutorial_active() && controller.ui.get_tutorial_step() == 2 {
+                    controller.ui.set_tutorial_step(3);
+                }
             });
         }
         {
@@ -418,6 +423,30 @@ impl AppController {
             let controller = Rc::clone(controller);
             app.on_install_progress_cancelled(move || {
                 controller.borrow_mut().cancel_install();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_tutorial_target_clicked(move |step| {
+                controller.borrow_mut().handle_tutorial_target_clicked(step);
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_tutorial_next_clicked(move || {
+                controller.borrow_mut().handle_tutorial_next_clicked();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_tutorial_skip_clicked(move || {
+                controller.borrow_mut().handle_tutorial_skip_clicked();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_tutorial_finish_clicked(move || {
+                controller.borrow_mut().handle_tutorial_finish_clicked();
             });
         }
         {
@@ -641,7 +670,23 @@ impl AppController {
             return;
         }
 
+        if page == 5 && !self.is_admin {
+            let locked_page = self.active_page.load(Ordering::Relaxed);
+            self.ui
+                .set_page(if locked_page == 5 { 0 } else { locked_page });
+            self.ui.set_status_text(
+                self.tr(
+                    "联机功能需要管理员模式启动",
+                    "Network requires administrator mode",
+                    "ネットワーク機能には管理者モードが必要です",
+                )
+                .into(),
+            );
+            return;
+        }
+
         self.active_page.store(page, Ordering::Relaxed);
+        self.advance_tutorial_for_page(page);
         if page == 2 {
             self.refresh_port_rows_once();
         }

@@ -8,6 +8,7 @@ export component StartPage inherits Rectangle {
     in property <bool> busy;
     in property <bool> is_admin: true;
     in property <bool> auto_mode;
+    in property <bool> tutorial_launch_buttons_locked: false;
     in property <string> status_text;
     in property <string> target_text;
     in property <string> detected_text;
@@ -44,7 +45,7 @@ export component StartPage inherits Rectangle {
                     label: I18n.tr("启动 PVE", "Launch PVE", "PVE を起動");
                     sub: "";
                     primary: true;
-                    enabled: has_target && !busy;
+                    enabled: has_target && !busy && !tutorial_launch_buttons_locked;
                     accent: #62e2c1;
                     clicked => { root.launch_pve_clicked(); }
                 }
@@ -52,7 +53,7 @@ export component StartPage inherits Rectangle {
                 Action {
                     label: I18n.tr("启动 PVP", "Launch PVP", "PVP を起動");
                     sub: "";
-                    enabled: has_target && !busy;
+                    enabled: has_target && !busy && !tutorial_launch_buttons_locked;
                     accent: #a8d8ff;
                     clicked => { root.launch_pvp_clicked(); }
                 }

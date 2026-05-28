@@ -44,6 +44,7 @@ mod server_list;
 mod servers;
 mod system_checks;
 mod target;
+mod tutorial;
 mod update;
 mod updates;
 mod vnt_controller;
@@ -57,7 +58,7 @@ use diagnostics::{
 use dialogs::estimate_dialog_text_lines;
 use prefs::{AppPrefs, VntPrefs};
 use proxy_list::{
-    GithubProxyOption, fastest_github_proxy_url, initial_github_proxy_rows,
+    AUTO_SELECT_PROXY_URL, GithubProxyOption, fastest_github_proxy_url, initial_github_proxy_rows,
     is_auto_select_github_proxy_url, proxy_options_to_rows,
 };
 use server_list::{RemoteServer, fetch_servers, server_placeholder_row, server_to_row};

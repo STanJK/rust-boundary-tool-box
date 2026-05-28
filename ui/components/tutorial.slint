@@ -1,0 +1,426 @@
+import { Txt } from "foundation.slint";
+
+component TutorialBlocker inherits Rectangle {
+    background: #05070bc8;
+
+    touch := TouchArea {}
+}
+
+component SpotlightRing inherits Rectangle {
+    in property <brush> accent: #62e2c1;
+    in property <length> radius: 18px;
+
+    background: #00000000;
+    border-width: 2px;
+    border-color: accent;
+    border-radius: radius;
+}
+
+component TutorialButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> secondary: false;
+    callback clicked();
+
+    width: secondary ? 72px : 96px;
+    height: 34px;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: secondary ? #536078 : #62e2c1;
+    background: secondary
+        ? (touch.has-hover ? #1d2531 : #111722)
+        : (touch.has-hover ? #7af3d5 : #62e2c1);
+
+    animate background { duration: 120ms; }
+
+    Txt {
+        text: root.label;
+        color: root.secondary ? #c7d1df : #08231d;
+        font-size: 13px;
+        font-weight: 800;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component TutorialBubble inherits Rectangle {
+    in property <string> text;
+    in property <string> action-label: "";
+    callback action_clicked();
+    callback skip_clicked();
+
+    width: 330px;
+    height: action-label == "" ? 104px : 148px;
+    border-radius: 18px;
+    border-width: 1px;
+    border-color: #62e2c1;
+    background: #101721fa;
+
+    Rectangle {
+        width: 6px;
+        height: parent.height - 28px;
+        x: 16px;
+        y: 14px;
+        border-radius: 3px;
+        background: #62e2c1;
+    }
+
+    Txt {
+        x: 34px;
+        y: 16px;
+        width: parent.width - 52px;
+        height: action-label == "" ? 54px : 82px;
+        text: root.text;
+        color: #eef4fb;
+        font-size: 14px;
+        font-weight: 750;
+        wrap: char-wrap;
+    }
+
+    if action-label != "" : TutorialButton {
+        x: parent.width - self.width - 16px;
+        y: parent.height - self.height - 14px;
+        label: root.action-label;
+        clicked => { root.action_clicked(); }
+    }
+
+    TutorialButton {
+        x: 34px;
+        y: parent.height - self.height - 14px;
+        label: "跳过";
+        secondary: true;
+        clicked => { root.skip_clicked(); }
+    }
+}
+
+component TutorialTag inherits Rectangle {
+    in property <string> text;
+    in property <brush> accent: #62e2c1;
+
+    width: 360px;
+    height: 72px;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: accent;
+    background: #101721fa;
+
+    Rectangle {
+        width: 5px;
+        height: parent.height - 24px;
+        x: 14px;
+        y: 12px;
+        border-radius: 3px;
+        background: accent;
+    }
+
+    Txt {
+        x: 30px;
+        y: 10px;
+        width: parent.width - 44px;
+        height: parent.height - 20px;
+        text: root.text;
+        color: #eef4fb;
+        font-size: 13px;
+        font-weight: 750;
+        wrap: char-wrap;
+        vertical-alignment: center;
+    }
+}
+
+// 首次启动新手引导遮罩。
+export component TutorialOverlay inherits Rectangle {
+    in property <int> step: 1;
+    in property <int> proxy-count: 0;
+    in property <bool> has-target: false;
+    in property <bool> is-admin: true;
+    callback target_clicked(step: int);
+    callback next_clicked();
+    callback skip_clicked();
+    callback finish_clicked();
+
+    property <length> dim-pad: 10px;
+    property <length> shell-width: min(root.width > 56px ? root.width - 56px : 0px, 520px);
+    property <length> shell-x: (root.width - shell-width) / 2;
+    property <length> tab-y: root.height - 80px;
+    property <length> tab-w: 78px;
+    property <length> tab-h: 48px;
+    property <length> launch-tab-x: shell-x + 14px;
+    property <length> network-tab-x: shell-x + 260px;
+    property <length> settings-tab-x: shell-x + 424px;
+
+    property <length> start-panel-x: 18px;
+    property <length> start-panel-y: 48px;
+    property <length> start-action-x: start-panel-x + 28px;
+    property <length> start-action-w: 414px;
+    property <length> start-pve-y: start-panel-y + 100px;
+    property <length> start-pvp-y: start-panel-y + 208px;
+    property <length> install-y: start-panel-y + 282px;
+    property <length> install-w: 201px;
+
+    property <length> settings-proxy-x: 42px;
+    property <length> settings-proxy-y: 324px;
+    property <length> settings-proxy-w: 312px;
+
+    property <length> proxy-dialog-width: min(root.width > 64px ? root.width - 64px : root.width, 760px);
+    property <length> proxy-max-height: root.height > 64px ? root.height - 64px : root.height;
+    property <length> proxy-natural-list-height: proxy-count <= 0 ? 72px : 18px + 68px * proxy-count;
+    property <length> proxy-available-list-height: proxy-max-height > 242px ? proxy-max-height - 178px : 64px;
+    property <length> proxy-list-height: min(proxy-natural-list-height, proxy-available-list-height);
+    property <length> proxy-dialog-height: min(proxy-max-height, 178px + proxy-list-height);
+    property <length> proxy-dialog-x: (root.width - proxy-dialog-width) / 2;
+    property <length> proxy-dialog-y: (root.height - proxy-dialog-height) / 2;
+    property <length> proxy-auto-x: proxy-dialog-x + 36px;
+    property <length> proxy-auto-y: proxy-dialog-y + 100px;
+    property <length> proxy-auto-w: proxy-dialog-width - 72px;
+
+    property <length> vnt-field-x: 36px;
+    property <length> vnt-server-y: 246px;
+    property <length> vnt-network-y: 372px;
+    property <length> vnt-p2p-y: 554px;
+    property <length> vnt-field-w: 354px;
+
+    property <bool> primary-hole: step == 1 || step == 2 || step == 3 || step == 4 || step == 5 || step == 7;
+    property <bool> launch-hole: step == 6;
+    property <length> hole-x: step == 1
+        ? settings-tab-x
+        : (step == 2
+            ? settings-proxy-x
+            : (step == 3
+                ? proxy-auto-x
+                : (step == 4
+                    ? launch-tab-x
+                    : (step == 5 ? start-action-x : network-tab-x))));
+    property <length> hole-y: step == 1
+        ? tab-y
+        : (step == 2
+            ? settings-proxy-y
+            : (step == 3
+                ? proxy-auto-y
+                : (step == 4
+                    ? tab-y
+                    : (step == 5 ? install-y : tab-y))));
+    property <length> hole-w: step == 1
+        ? tab-w
+        : (step == 2
+            ? settings-proxy-w
+            : (step == 3
+                ? proxy-auto-w
+                : (step == 4
+                    ? tab-w
+                    : (step == 5 ? install-w : tab-w))));
+    property <length> hole-h: step == 3 ? 68px : (step == 4 || step == 1 || step == 7 ? tab-h : 54px);
+    property <length> launch-hole-x: start-action-x;
+    property <length> launch-hole-y: start-pve-y;
+    property <length> launch-hole-w: start-action-w;
+    property <length> launch-hole-h: 162px;
+
+    property <length> block-x: primary-hole ? hole-x : launch-hole-x;
+    property <length> block-y: primary-hole ? hole-y : launch-hole-y;
+    property <length> block-w: primary-hole ? hole-w : launch-hole-w;
+    property <length> block-h: primary-hole ? hole-h : launch-hole-h;
+
+    if primary-hole || launch-hole : TutorialBlocker {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: max(0px, root.block-y - root.dim-pad);
+    }
+
+    if primary-hole || launch-hole : TutorialBlocker {
+        x: 0px;
+        y: root.block-y + root.block-h + root.dim-pad;
+        width: parent.width;
+        height: max(0px, parent.height - self.y);
+    }
+
+    if primary-hole || launch-hole : TutorialBlocker {
+        x: 0px;
+        y: max(0px, root.block-y - root.dim-pad);
+        width: max(0px, root.block-x - root.dim-pad);
+        height: root.block-h + root.dim-pad * 2;
+    }
+
+    if primary-hole || launch-hole : TutorialBlocker {
+        x: root.block-x + root.block-w + root.dim-pad;
+        y: max(0px, root.block-y - root.dim-pad);
+        width: max(0px, parent.width - self.x);
+        height: root.block-h + root.dim-pad * 2;
+    }
+
+    if step == 8 : TutorialBlocker {
+        width: parent.width;
+        height: parent.height;
+    }
+
+    if primary-hole : SpotlightRing {
+        x: hole-x - dim-pad;
+        y: hole-y - dim-pad;
+        width: hole-w + dim-pad * 2;
+        height: hole-h + dim-pad * 2;
+        radius: (hole-h + dim-pad * 2) / 2;
+        accent: step == 3 ? #9be7c6 : #62e2c1;
+    }
+
+    if primary-hole : Rectangle {
+        x: hole-x - dim-pad;
+        y: hole-y - dim-pad;
+        width: hole-w + dim-pad * 2;
+        height: hole-h + dim-pad * 2;
+        background: #00000000;
+
+        touch := TouchArea {
+            clicked => { root.target_clicked(root.step); }
+        }
+    }
+
+    if launch-hole : SpotlightRing {
+        x: start-action-x - dim-pad;
+        y: start-pve-y - dim-pad;
+        width: start-action-w + dim-pad * 2;
+        height: 88px + dim-pad * 2;
+        radius: 24px;
+        accent: #62e2c1;
+    }
+
+    if launch-hole : SpotlightRing {
+        x: start-action-x - dim-pad;
+        y: start-pvp-y - dim-pad;
+        width: start-action-w + dim-pad * 2;
+        height: 54px + dim-pad * 2;
+        radius: 18px;
+        accent: #a8d8ff;
+    }
+
+    if step == 8 : SpotlightRing {
+        x: vnt-field-x - dim-pad;
+        y: vnt-server-y - dim-pad;
+        width: vnt-field-w + dim-pad * 2;
+        height: 46px + dim-pad * 2;
+        radius: 18px;
+        accent: #62e2c1;
+    }
+
+    if step == 8 : SpotlightRing {
+        x: vnt-field-x - dim-pad;
+        y: vnt-network-y - dim-pad;
+        width: vnt-field-w + dim-pad * 2;
+        height: 46px + dim-pad * 2;
+        radius: 18px;
+        accent: #d7c4ff;
+    }
+
+    if step == 8 : SpotlightRing {
+        x: vnt-field-x - dim-pad;
+        y: vnt-p2p-y - dim-pad;
+        width: vnt-field-w + dim-pad * 2;
+        height: 48px + dim-pad * 2;
+        radius: 18px;
+        accent: #f6c76d;
+    }
+
+    if step == 1 : TutorialBubble {
+        x: min(max(18px, settings-tab-x - 242px), parent.width - self.width - 18px);
+        y: max(46px, tab-y - self.height - 18px);
+        text: "点此切换到设置页面";
+        action_clicked => {}
+        skip_clicked => { root.skip_clicked(); }
+    }
+
+    if step == 2 : TutorialBubble {
+        x: settings-proxy-x + settings-proxy-w + 22px;
+        y: settings-proxy-y - 20px;
+        text: "点此可以选择加速下载节点";
+        action_clicked => {}
+        skip_clicked => { root.skip_clicked(); }
+    }
+
+    if step == 3 : TutorialBubble {
+        x: min(max(18px, proxy-auto-x), parent.width - self.width - 18px);
+        y: min(proxy-auto-y + 82px, parent.height - self.height - 22px);
+        text: "点此可以自动选择加速节点";
+        action_clicked => {}
+        skip_clicked => { root.skip_clicked(); }
+    }
+
+    if step == 4 : TutorialBubble {
+        x: min(max(18px, launch-tab-x - 104px), parent.width - self.width - 18px);
+        y: max(46px, tab-y - self.height - 18px);
+        text: "点此回到启动页面";
+        action_clicked => {}
+        skip_clicked => { root.skip_clicked(); }
+    }
+
+    if step == 5 : TutorialBubble {
+        x: start-action-x + install-w + 24px;
+        y: install-y - 18px;
+        text: has-target && is-admin
+            ? "点此安装社区服文件"
+            : "点此安装社区服文件。若按钮不可用，请先完成目录识别并使用管理员模式启动。";
+        action_clicked => {}
+        skip_clicked => { root.skip_clicked(); }
+    }
+
+    if step == 6 : TutorialTag {
+        x: start-action-x + start-action-w + 24px;
+        y: start-pve-y + 6px;
+        text: "点击此按钮会自动启动 PVE 服务端和进入游戏。";
+        accent: #62e2c1;
+    }
+
+    if step == 6 : TutorialTag {
+        x: start-action-x + start-action-w + 24px;
+        y: start-pvp-y - 2px;
+        text: "点击此按钮只会启动游戏客户端。";
+        accent: #a8d8ff;
+    }
+
+    if step == 6 : TutorialBubble {
+        x: min(max(18px, shell-x + shell-width - self.width), parent.width - self.width - 18px);
+        y: max(46px, tab-y - self.height - 18px);
+        text: "启动 PVE 和启动 PVP 在教程中暂时不可点击。";
+        action-label: "下一步";
+        action_clicked => { root.next_clicked(); }
+        skip_clicked => { root.skip_clicked(); }
+    }
+
+    if step == 7 : TutorialBubble {
+        x: min(max(18px, network-tab-x - 126px), parent.width - self.width - 18px);
+        y: max(46px, tab-y - self.height - 18px);
+        text: "点此可以切换到联机界面";
+        action_clicked => {}
+        skip_clicked => { root.skip_clicked(); }
+    }
+
+    if step == 8 : TutorialTag {
+        x: vnt-field-x + vnt-field-w + 30px;
+        y: vnt-server-y - 8px;
+        text: "点此选择联机服务器";
+        accent: #62e2c1;
+    }
+
+    if step == 8 : TutorialTag {
+        x: vnt-field-x + vnt-field-w + 30px;
+        y: vnt-network-y - 8px;
+        text: "此处设置编号，只有相同编号才能看到对应的联机节点";
+        accent: #d7c4ff;
+    }
+
+    if step == 8 : TutorialTag {
+        x: vnt-field-x + vnt-field-w + 30px;
+        y: vnt-p2p-y - 8px;
+        text: "网络环境不好可以打开此选项使用服务器中继联机";
+        accent: #f6c76d;
+    }
+
+    if step == 8 : TutorialBubble {
+        x: max(18px, parent.width - self.width - 42px);
+        y: 58px;
+        text: "联机页教程到这里结束，读完后点击完成。";
+        action-label: "完成";
+        action_clicked => { root.finish_clicked(); }
+        skip_clicked => { root.skip_clicked(); }
+    }
+}

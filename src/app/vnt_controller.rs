@@ -27,6 +27,17 @@ impl AppController {
 
     /// 启动本地并入的 VNT 核心，并将状态流式同步到 UI。
     pub(super) fn start_vnt(&mut self) {
+        if !self.is_admin {
+            self.show_error_dialog(
+                self.tr("联机", "Network", "ネットワーク"),
+                self.tr(
+                    "联机功能需要管理员模式启动工具箱。",
+                    "Network requires running the toolbox as administrator.",
+                    "ネットワーク機能には管理者モードでの起動が必要です。",
+                ),
+            );
+            return;
+        }
         if self.vnt_session.is_some() || self.ui.get_vnt_busy() {
             return;
         }

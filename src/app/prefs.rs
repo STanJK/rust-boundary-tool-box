@@ -76,6 +76,8 @@ pub(crate) struct AppPrefs {
     pub network_proxy_url: String,
     #[serde(default)]
     pub vnt: VntPrefs,
+    #[serde(default)]
+    pub tutorial_completed: bool,
 }
 
 impl Default for AppPrefs {
@@ -86,6 +88,7 @@ impl Default for AppPrefs {
             github_proxy_prefix: default_github_proxy_prefix(),
             network_proxy_url: String::new(),
             vnt: VntPrefs::default(),
+            tutorial_completed: false,
         }
     }
 }
@@ -289,6 +292,7 @@ mod tests {
             github_proxy_prefix: String::new(),
             network_proxy_url: String::new(),
             vnt: VntPrefs::default(),
+            tutorial_completed: false,
         };
 
         prefs.normalize();
@@ -305,6 +309,7 @@ mod tests {
             github_proxy_prefix: String::new(),
             network_proxy_url: String::new(),
             vnt: VntPrefs::default(),
+            tutorial_completed: false,
         };
 
         prefs.normalize();

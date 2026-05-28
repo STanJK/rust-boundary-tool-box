@@ -20,7 +20,7 @@ const PROXY_PING_PROJECT_REBOUND_TAG: &str = "V0.8.0";
 const PROXY_STATE_UNTESTED: i32 = 0;
 const PROXY_STATE_OK: i32 = 1;
 const PROXY_STATE_FAILED: i32 = 2;
-const AUTO_SELECT_PROXY_URL: &str = "__boundary_toolbox_auto_select_proxy__";
+pub(crate) const AUTO_SELECT_PROXY_URL: &str = "__boundary_toolbox_auto_select_proxy__";
 
 #[derive(Debug, Deserialize)]
 struct GithubProxyResponse {
@@ -446,6 +446,7 @@ impl AppController {
             core::now_text(),
             label
         ));
+        self.advance_tutorial_after_proxy_auto_selected();
     }
 
     fn current_tested_github_proxy_options(&self) -> Vec<GithubProxyOption> {

@@ -7,6 +7,7 @@ component FloatingTabItem inherits Rectangle {
     in property <string> label;
     in property <bool> selected: false;
     in property <bool> enabled: true;
+    out property <bool> hovering: touch.has-hover;
     callback clicked;
 
     width: 78px;
@@ -65,81 +66,124 @@ component FloatingTabItem inherits Rectangle {
 export component ShellHeader inherits Rectangle {
     in-out property <int> page;
     in property <bool> busy: false;
+    in property <bool> network-enabled: true;
+    in property <bool> force-expanded: false;
+    property <bool> effective-expanded: force-expanded || hover-zone.has-hover || bar-touch.has-hover || launch-tab.hovering || path-tab.hovering || diag-tab.hovering || network-tab.hovering || servers-tab.hovering || settings-tab.hovering;
 
     background: #00000000;
+    clip: false;
+
+    hover-zone := TouchArea {
+        width: parent.width;
+        height: parent.height;
+    }
 
     shadow := Rectangle {
         width: parent.width - 14px;
-        height: parent.height - 10px;
+        height: 54px;
         x: 7px;
-        y: 9px;
+        y: bar.y + 9px;
         border-radius: 30px;
         background: #0000004a;
+        opacity: root.effective-expanded ? 1.0 : 0.0;
+
+        animate y { duration: 260ms; easing: ease-out; }
+        animate opacity { duration: 120ms; }
     }
 
     bar := Rectangle {
         width: parent.width;
-        height: parent.height - 8px;
+        height: 64px;
+        y: root.effective-expanded ? 22px : parent.height + 4px;
         border-radius: 31px;
         border-width: 1px;
         border-color: #ffffff30;
         background: #101722fa;
         clip: true;
 
-        HorizontalLayout {
+        animate y { duration: 260ms; easing: ease-out; }
+
+        bar-touch := TouchArea {
             width: parent.width;
-            height: 48px;
-            y: (parent.height - self.height) / 2;
-            padding-left: 14px;
-            padding-right: 14px;
-            spacing: 4px;
+            height: parent.height;
+        }
 
-            FloatingTabItem {
-                icon: "▶";
-                label: I18n.tr("启动", "Launch", "起動");
-                selected: page == 0;
-                enabled: !busy;
-                clicked => { root.page = 0; }
-            }
+        items := Rectangle {
+            width: parent.width;
+            height: parent.height;
+            x: 0px;
+            opacity: root.effective-expanded ? 1.0 : 0.0;
+            background: #00000000;
 
-            FloatingTabItem {
-                icon: "⌂";
-                label: I18n.tr("目录", "Path", "パス");
-                selected: page == 1;
-                enabled: !busy;
-                clicked => { root.page = 1; }
-            }
+            animate opacity { duration: 160ms; }
 
-            FloatingTabItem {
-                icon: "!";
-                label: I18n.tr("诊断", "Diag", "診断");
-                selected: page == 2;
-                enabled: !busy;
-                clicked => { root.page = 2; }
-            }
+            HorizontalLayout {
+                width: parent.width;
+                height: 48px;
+                y: (parent.height - self.height) / 2;
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 4px;
 
-            FloatingTabItem {
-                icon: "◇";
-                label: I18n.tr("联机", "Network", "ネット");
-                selected: page == 5;
-                enabled: !busy;
-                clicked => { root.page = 5; }
-            }
+                launch-tab := FloatingTabItem {
+                    icon: "▶";
+                    label: I18n.tr("启动", "Launch", "起動");
+                    selected: page == 0;
+                    enabled: root.effective-expanded && !busy;
+                    clicked => {
+                        root.page = 0;
+                    }
+                }
 
-            FloatingTabItem {
-                icon: "≡";
-                label: I18n.tr("服务器", "Servers", "サーバー");
-                selected: page == 4;
-                enabled: !busy;
-                clicked => { root.page = 4; }
-            }
+                path-tab := FloatingTabItem {
+                    icon: "⌂";
+                    label: I18n.tr("目录", "Path", "パス");
+                    selected: page == 1;
+                    enabled: root.effective-expanded && !busy;
+                    clicked => {
+                        root.page = 1;
+                    }
+                }
 
-            FloatingTabItem {
-                icon: "⚙";
-                label: I18n.tr("设置", "Settings", "設定");
-                selected: page == 3;
-                enabled: !busy;
-                clicked => { root.page = 3; }
+                diag-tab := FloatingTabItem {
+                    icon: "!";
+                    label: I18n.tr("诊断", "Diag", "診断");
+                    selected: page == 2;
+                    enabled: root.effective-expanded && !busy;
+                    clicked => {
+                        root.page = 2;
+                    }
+                }
+
+                network-tab := FloatingTabItem {
+                    icon: "◇";
+                    label: I18n.tr("联机", "Network", "ネット");
+                    selected: page == 5;
+                    enabled: root.effective-expanded && !busy && root.network-enabled;
+                    clicked => {
+                        root.page = 5;
+                    }
+                }
+
+                servers-tab := FloatingTabItem {
+                    icon: "≡";
+                    label: I18n.tr("服务器", "Servers", "サーバー");
+                    selected: page == 4;
+                    enabled: root.effective-expanded && !busy;
+                    clicked => {
+                        root.page = 4;
+                    }
+                }
+
+                settings-tab := FloatingTabItem {
+                    icon: "⚙";
+                    label: I18n.tr("设置", "Settings", "設定");
+                    selected: page == 3;
+                    enabled: root.effective-expanded && !busy;
+                    clicked => {
+                        root.page = 3;
+                    }
+                }
             }
         }
     }

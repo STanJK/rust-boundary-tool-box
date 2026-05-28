@@ -318,6 +318,7 @@ impl AppController {
                             core::now_text(),
                             dialog.replace('\n', "；")
                         ));
+                        self.advance_tutorial_after_install_finished();
                     } else if title == "字体安装" {
                         self.ui.set_install_progress_visible(true);
                         self.ui.set_install_progress_cancelable(false);
