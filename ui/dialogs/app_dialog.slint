@@ -16,8 +16,11 @@ export component AppDialog inherits Rectangle {
     in-out property <string> app_dialog_input_text;
     in property <string> app_dialog_primary_text;
     in property <string> app_dialog_secondary_text;
+    in property <string> app_dialog_tertiary_text;
+    in property <bool> app_dialog_has_tertiary;
     callback app_dialog_primary();
     callback app_dialog_secondary();
+    callback app_dialog_tertiary();
     Rectangle {
         width: parent.width;
         height: parent.height;
@@ -111,6 +114,14 @@ export component AppDialog inherits Rectangle {
                         sub: "";
                         accent: #ffb4ab;
                         clicked => { root.app_dialog_secondary(); }
+                    }
+
+                    if app_dialog_has_tertiary : Action {
+                        width: 132px;
+                        label: app_dialog_tertiary_text;
+                        sub: "";
+                        accent: #f6c76d;
+                        clicked => { root.app_dialog_tertiary(); }
                     }
 
                     Action {

@@ -14,6 +14,7 @@ import { AppDialog } from "dialogs/app_dialog.slint";
 import { DriveScanDialog } from "dialogs/drive_scan_dialog.slint";
 import { InstallProgressDialog } from "dialogs/install_progress_dialog.slint";
 import { ProxySelectDialog } from "dialogs/proxy_select_dialog.slint";
+import { VntHostDialog } from "dialogs/vnt_host_dialog.slint";
 import { MamaButton, WindowButton } from "components/controls.slint";
 import { Txt } from "components/foundation.slint";
 import { ImageLightbox } from "components/overlays.slint";
@@ -58,6 +59,7 @@ export component AppWindow inherits Window {
     in-out property <bool> show_drive_dialog: false;
     in-out property <bool> show_github_proxy_dialog: false;
     in-out property <bool> show_app_dialog: false;
+    in-out property <bool> show_vnt_host_dialog: false;
     in-out property <bool> show_mama_image: false;
     in-out property <bool> tutorial_active: false;
     in-out property <int> tutorial_step: 0;
@@ -70,6 +72,8 @@ export component AppWindow inherits Window {
     in-out property <string> app_dialog_input_text: "";
     in-out property <string> app_dialog_primary_text: I18n.tr("确定", "OK", "OK");
     in-out property <string> app_dialog_secondary_text: I18n.tr("取消", "Cancel", "キャンセル");
+    in-out property <string> app_dialog_tertiary_text: "";
+    in-out property <bool> app_dialog_has_tertiary: false;
     in-out property <bool> has_target: false;
 
     // 远程社区服列表状态。
@@ -87,6 +91,7 @@ export component AppWindow inherits Window {
     in-out property <string> vnt_server_text: "101.35.230.139:6660";
     in-out property <string> vnt_new_server_text: "";
     in-out property <[string]> vnt_server_options;
+    in-out property <string> vnt_username: "";
     in-out property <string> vnt_network_code: "";
     in-out property <string> vnt_password: "";
     in-out property <bool> vnt_no_tun: false;
@@ -142,6 +147,8 @@ export component AppWindow inherits Window {
     callback vnt_stop_clicked();
     callback vnt_refresh_clicked();
     callback vnt_add_server_clicked(address: string);
+    callback vnt_host_selected(address: string);
+    callback vnt_host_cancelled();
     callback vnt_settings_changed();
     callback toggle_logs_clicked();
     callback page_changed(page: int);
@@ -154,6 +161,7 @@ export component AppWindow inherits Window {
     callback github_proxy_dialog_cancelled();
     callback app_dialog_primary();
     callback app_dialog_secondary();
+    callback app_dialog_tertiary();
     callback install_progress_closed();
     callback install_progress_cancelled();
     callback tutorial_target_clicked(step: int);
@@ -253,6 +261,7 @@ export component AppWindow inherits Window {
                     busy: root.busy;
                     is_admin: root.is_admin;
                     auto_mode: root.auto_mode;
+                    vnt_no_tun: root.vnt_no_tun;
                     tutorial_launch_buttons_locked: root.tutorial_active && root.tutorial_step == 6;
                     status_text: root.status_text;
                     target_text: root.target_text;
@@ -310,6 +319,7 @@ export component AppWindow inherits Window {
                     vnt_server_text <=> root.vnt_server_text;
                     vnt_new_server_text <=> root.vnt_new_server_text;
                     vnt_server_options: root.vnt_server_options;
+                    vnt_username <=> root.vnt_username;
                     vnt_network_code <=> root.vnt_network_code;
                     vnt_password <=> root.vnt_password;
                     vnt_no_tun <=> root.vnt_no_tun;
@@ -432,6 +442,15 @@ export component AppWindow inherits Window {
             proxy_cancelled => { root.github_proxy_dialog_cancelled(); }
         }
 
+        if show_vnt_host_dialog : VntHostDialog {
+            width: parent.width;
+            height: parent.height;
+            busy: root.vnt_busy;
+            peers: root.vnt_peer_rows;
+            host_selected(address) => { root.vnt_host_selected(address); }
+            host_cancelled => { root.vnt_host_cancelled(); }
+        }
+
         if show_app_dialog : AppDialog {
             width: parent.width;
             height: parent.height;
@@ -444,8 +463,11 @@ export component AppWindow inherits Window {
             app_dialog_input_text <=> root.app_dialog_input_text;
             app_dialog_primary_text: root.app_dialog_primary_text;
             app_dialog_secondary_text: root.app_dialog_secondary_text;
+            app_dialog_tertiary_text: root.app_dialog_tertiary_text;
+            app_dialog_has_tertiary: root.app_dialog_has_tertiary;
             app_dialog_primary => { root.app_dialog_primary(); }
             app_dialog_secondary => { root.app_dialog_secondary(); }
+            app_dialog_tertiary => { root.app_dialog_tertiary(); }
         }
 
         if show_mama_image : ImageLightbox {
@@ -455,7 +477,7 @@ export component AppWindow inherits Window {
             closed => { root.show_mama_image = false; }
         }
 
-        if root.tutorial_active && root.tutorial_step > 0 && !root.busy && !root.install_progress_visible && !root.show_drive_dialog && !root.show_app_dialog && !root.show_mama_image : TutorialOverlay {
+        if root.tutorial_active && root.tutorial_step > 0 && !root.busy && !root.install_progress_visible && !root.show_drive_dialog && !root.show_app_dialog && !root.show_vnt_host_dialog && !root.show_mama_image : TutorialOverlay {
             width: parent.width;
             height: parent.height;
             step: root.tutorial_step;

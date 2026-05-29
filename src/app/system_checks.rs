@@ -143,9 +143,9 @@ fn format_firewall_check(check: &FirewallCheck, language: i32) -> String {
             profiles.join("/"),
             i18n::tr(
                 language,
-                "，建议关闭或放行工具箱、游戏、node.exe、TCP 6969/7777/8000/9000、UDP 7777/9000",
-                "; disable it or allow the toolbox, game, node.exe, TCP 6969/7777/8000/9000, and UDP 7777/9000",
-                "。無効化するかツール、ゲーム、node.exe、TCP 6969/7777/8000/9000、UDP 7777/9000 を許可してください",
+                "，建议关闭或放行工具箱、游戏、node.exe、TCP/UDP 7777",
+                "; disable it or allow the toolbox, game, node.exe, and TCP/UDP 7777",
+                "。無効化するかツール、ゲーム、node.exe、TCP/UDP 7777 を許可してください",
             )
         ),
     }

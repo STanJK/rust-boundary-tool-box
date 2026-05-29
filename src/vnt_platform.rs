@@ -4,8 +4,11 @@
 //! 对外 API 保持很小：带选项启动、发出快照/事件、通过 oneshot channel 停止。
 //! 整个流程不涉及 web UI 或 webview。
 
+use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::{Cursor, Read};
+use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
@@ -13,23 +16,30 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
 use chrono::{Local, TimeZone};
+use sha2::{Digest, Sha256};
 use tokio::sync::oneshot;
-use vnt_core::context::config::Config;
+use vnt_core::context::config::{Config, MAX_NAME_LEN};
 use vnt_core::core::{NetworkManager, RegisterResponse};
+use vnt_core::port_mapping::PortMapping;
 use vnt_core::tls::verifier::CertValidationMode;
 use vnt_core::tunnel_core::server::transport::config::ProtocolAddress;
 use vnt_core::utils::task_control::TaskGroupManager;
 use vnt_ipc as vnt_core;
 
-use crate::core::{APP_VERSION, INSTALLER_FOLDER_NAME, WINTUN_RELEASE_NAME, WINTUN_RELEASE_URL};
+use crate::core::{
+    APP_VERSION, INSTALLER_FOLDER_NAME, ONLINE_MAPPING_TCP_PORTS, ONLINE_MAPPING_UDP_PORTS,
+    WINTUN_RELEASE_NAME, WINTUN_RELEASE_URL,
+};
 
 /// 用户提供给 VNT 核心的启动选项。
 #[derive(Debug, Clone)]
 pub struct VntLaunchOptions {
     pub server_text: String,
+    pub username: String,
     pub network_code: String,
     pub password: String,
     pub no_tun: bool,
+    pub port_mapping_host: Option<Ipv4Addr>,
     pub compress: bool,
     pub rtx: bool,
     pub no_punch: bool,
@@ -98,7 +108,7 @@ impl VntSession {
             .spawn(move || {
                 let result = run_vnt_thread(options, stop_rx, thread_sink.clone());
                 if let Err(error) = result {
-                    thread_sink(VntEvent::Failed(error.to_string()));
+                    thread_sink(VntEvent::Failed(format_error_chain(error)));
                 }
             })
             .context("启动 VNT 后台线程失败")?;
@@ -120,6 +130,18 @@ impl Drop for VntSession {
     fn drop(&mut self) {
         self.stop();
     }
+}
+
+fn format_error_chain(error: anyhow::Error) -> String {
+    let mut lines = Vec::new();
+    for (index, cause) in error.chain().enumerate() {
+        if index == 0 {
+            lines.push(cause.to_string());
+        } else {
+            lines.push(format!("原因：{cause}"));
+        }
+    }
+    lines.join("\n")
 }
 
 /// 首次渲染和关闭后使用的未连接状态。
@@ -168,6 +190,10 @@ fn validate_options(options: &VntLaunchOptions) -> Result<()> {
     }
     if options.network_code.trim().chars().count() > 32 {
         bail!("网络编号最多 32 个字符。");
+    }
+    let device_name = resolved_device_name(&options.username);
+    if device_name.len() > MAX_NAME_LEN {
+        bail!("用户名最多 {MAX_NAME_LEN} 字节。");
     }
     Ok(())
 }
@@ -287,8 +313,12 @@ async fn run_vnt(
             .context("设置虚拟网卡 IP 失败")?;
     }
 
+    let local_device_name = resolved_device_name(&options.username);
+    let client_names = client_name_map(&api).await;
     sink(VntEvent::Snapshot(snapshot_from_api(
         &api,
+        &client_names,
+        &local_device_name,
         false,
         "已联机",
         "VNT 虚拟局域网运行中",
@@ -296,11 +326,15 @@ async fn run_vnt(
 
     let status_api = api.clone();
     let status_sink = sink.clone();
+    let status_local_device_name = local_device_name.clone();
     let status_handle = tokio::spawn(async move {
         // 定期轮询 VNT API，让 UI 模型保持最新。
         loop {
+            let client_names = client_name_map(&status_api).await;
             status_sink(VntEvent::Snapshot(snapshot_from_api(
                 &status_api,
+                &client_names,
+                &status_local_device_name,
                 false,
                 "已联机",
                 "VNT 虚拟局域网运行中",
@@ -312,11 +346,12 @@ async fn run_vnt(
     tokio::select! {
         _ = network_manager.wait_all_stopped() => {}
         _ = &mut stop_rx => {
+            let client_names = client_name_map(&api).await;
             sink(VntEvent::Snapshot(VntSnapshot {
                 busy: true,
                 status: "停止中".to_string(),
                 detail: "正在关闭 VNT 联机核心".to_string(),
-                ..snapshot_from_api(&api, true, "停止中", "正在关闭 VNT 联机核心")
+                ..snapshot_from_api(&api, &client_names, &local_device_name, true, "停止中", "正在关闭 VNT 联机核心")
             }));
             task_group.stop();
             network_manager.wait_all_stopped().await;
@@ -352,8 +387,8 @@ fn build_config(options: &VntLaunchOptions) -> Result<Config> {
     Ok(Config {
         server_addr,
         network_code: options.network_code.trim().to_string(),
-        device_id: vnt_core::utils::device_id::get_device_id().context("读取设备 ID 失败")?,
-        device_name: default_device_name(),
+        device_id: resolved_device_id(&options.username).context("读取设备 ID 失败")?,
+        device_name: resolved_device_name(&options.username),
         tun_name: Some("boundary-vnt".to_string()),
         password,
         // 内置 VNT 默认以该模式连接公共社区服务器。
@@ -362,13 +397,79 @@ fn build_config(options: &VntLaunchOptions) -> Result<Config> {
         compress: options.compress,
         rtx: options.rtx,
         no_tun: options.no_tun,
+        port_mapping: boundary_port_mappings(options.port_mapping_host)?,
+        // 玩家无网卡模式的本地映射需要房主侧也允许接收端口映射请求。
+        // 这里只映射工具箱限定的 7777 端口，房主无需切换到无网卡模式。
+        allow_port_mapping: true,
         ..Default::default()
     })
+}
+
+fn boundary_port_mappings(host_ip: Option<Ipv4Addr>) -> Result<Vec<PortMapping>> {
+    let Some(host_ip) = host_ip else {
+        return Ok(Vec::new());
+    };
+
+    let mut mappings =
+        Vec::with_capacity(ONLINE_MAPPING_TCP_PORTS.len() + ONLINE_MAPPING_UDP_PORTS.len());
+    for port in ONLINE_MAPPING_TCP_PORTS {
+        mappings.push(parse_port_mapping("tcp", *port, host_ip)?);
+    }
+    for port in ONLINE_MAPPING_UDP_PORTS {
+        mappings.push(parse_port_mapping("udp", *port, host_ip)?);
+    }
+    Ok(mappings)
+}
+
+fn parse_port_mapping(protocol: &str, port: u16, host_ip: Ipv4Addr) -> Result<PortMapping> {
+    let mapping = format!("{protocol}://127.0.0.1:{port}-{host_ip}-{host_ip}:{port}");
+    mapping
+        .parse::<PortMapping>()
+        .map_err(|error| anyhow!("端口映射 `{mapping}` 无效：{error}"))
+}
+
+async fn client_name_map(api: &vnt_core::api::VntApi) -> HashMap<Ipv4Addr, String> {
+    match api.server_rpc().client_list().await {
+        Ok(client_list) => {
+            let mut names = HashMap::<Ipv4Addr, (String, bool, i64)>::new();
+            for client in client_list.list {
+                let name = client.name.trim();
+                if name.is_empty() {
+                    continue;
+                }
+                let ip = Ipv4Addr::from(client.ip);
+                let should_replace = names
+                    .get(&ip)
+                    .map(|(_, online, last_connected_time)| {
+                        (client.online && !*online)
+                            || (client.online == *online
+                                && client.last_connected_time > *last_connected_time)
+                    })
+                    .unwrap_or(true);
+                if should_replace {
+                    names.insert(
+                        ip,
+                        (name.to_string(), client.online, client.last_connected_time),
+                    );
+                }
+            }
+            names
+                .into_iter()
+                .map(|(ip, (name, _, _))| (ip, name))
+                .collect()
+        }
+        Err(error) => {
+            log::debug!("读取 VNT 客户端用户名失败：{error}");
+            HashMap::new()
+        }
+    }
 }
 
 /// 从 VNT API 读取实时状态，并整理成 UI 所需结构。
 fn snapshot_from_api(
     api: &vnt_core::api::VntApi,
+    client_names: &HashMap<Ipv4Addr, String>,
+    local_device_name: &str,
     busy: bool,
     status: &str,
     detail: &str,
@@ -403,6 +504,7 @@ fn snapshot_from_api(
         server_rows_from_nodes(server_nodes.clone())
     };
     let nat_info = api.nat_info();
+    let local_ip = network.map(|network| network.ip);
 
     let peers = if clients.is_empty() {
         vec![VntPeer {
@@ -424,14 +526,26 @@ fn snapshot_from_api(
                     .find_route(&client.ip)
                     .map(|route| route.route_key().to_string())
                     .unwrap_or_else(|| "经服务器转发".to_string());
+                let connection = if api.is_direct(&client.ip) {
+                    "P2P 直连"
+                } else {
+                    "服务器转发"
+                };
+                let name = if Some(client.ip) == local_ip {
+                    local_device_name.to_string()
+                } else {
+                    client_names
+                        .get(&client.ip)
+                        .map(String::as_str)
+                        .map(str::trim)
+                        .filter(|value| !value.is_empty())
+                        .unwrap_or("未知用户")
+                        .to_string()
+                };
                 VntPeer {
-                    name: client.ip.to_string(),
-                    address: if api.is_direct(&client.ip) {
-                        "P2P 直连".to_string()
-                    } else {
-                        "服务器转发".to_string()
-                    },
-                    detail: format!("延迟 {rtt} / 路由 {route}"),
+                    name,
+                    address: client.ip.to_string(),
+                    detail: format!("{connection} / 延迟 {rtt} / 路由 {route}"),
                     online: client.online,
                 }
             })
@@ -574,6 +688,34 @@ fn format_vnt_time(timestamp_ms: Option<i64>) -> Option<String> {
 }
 
 /// 在 VNT 网络内使用的稳定设备显示名。
+fn resolved_device_id(username: &str) -> Result<String> {
+    let base_id = vnt_core::utils::device_id::get_device_id()?;
+    let username = username.trim();
+    if username.is_empty() {
+        return Ok(base_id);
+    }
+
+    let mut hasher = Sha256::new();
+    hasher.update(base_id.as_bytes());
+    hasher.update([0]);
+    hasher.update(username.as_bytes());
+    let digest = hasher.finalize();
+    let mut suffix = String::with_capacity(32);
+    for byte in digest.iter().take(16) {
+        let _ = write!(&mut suffix, "{byte:02x}");
+    }
+    Ok(format!("boundary-{suffix}"))
+}
+
+fn resolved_device_name(username: &str) -> String {
+    let username = username.trim();
+    if username.is_empty() {
+        default_device_name()
+    } else {
+        username.to_string()
+    }
+}
+
 fn default_device_name() -> String {
     let host = std::env::var("COMPUTERNAME")
         .or_else(|_| std::env::var("HOSTNAME"))

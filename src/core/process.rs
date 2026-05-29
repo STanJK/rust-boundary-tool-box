@@ -125,6 +125,7 @@ pub(crate) fn collect_port_conflicts() -> Result<Vec<PortConflict>> {
     let mut system = System::new_all();
     system.refresh_all();
     let mut conflicts = Vec::new();
+    let current_pid = std::process::id();
 
     for socket in sockets {
         match socket.protocol_socket_info {
@@ -136,6 +137,7 @@ pub(crate) fn collect_port_conflicts() -> Result<Vec<PortConflict>> {
                     "TCP",
                     tcp.local_port,
                     &socket.associated_pids,
+                    current_pid,
                     &system,
                     &mut conflicts,
                 );
@@ -148,6 +150,7 @@ pub(crate) fn collect_port_conflicts() -> Result<Vec<PortConflict>> {
                     "UDP",
                     udp.local_port,
                     &socket.associated_pids,
+                    current_pid,
                     &system,
                     &mut conflicts,
                 );
@@ -173,10 +176,16 @@ fn append_conflicts(
     protocol: &str,
     port: u16,
     pids: &[u32],
+    current_pid: u32,
     system: &System,
     conflicts: &mut Vec<PortConflict>,
 ) {
+    let has_reported_pids = !pids.is_empty();
+    let pids = pids.iter().copied().collect::<Vec<_>>();
     if pids.is_empty() {
+        if has_reported_pids {
+            return;
+        }
         conflicts.push(PortConflict {
             protocol: protocol.to_string(),
             port,
@@ -189,11 +198,12 @@ fn append_conflicts(
     }
 
     for pid in pids {
-        let process = system.process(sysinfo::Pid::from_u32(*pid));
+        let process = system.process(sysinfo::Pid::from_u32(pid));
+        let is_current_process = pid == current_pid;
         conflicts.push(PortConflict {
             protocol: protocol.to_string(),
             port,
-            pid: *pid,
+            pid,
             name: process
                 .map(|process| process.name().to_string_lossy().into_owned())
                 .unwrap_or_else(|| "未知进程".to_string()),
@@ -201,7 +211,7 @@ fn append_conflicts(
                 .and_then(|process| process.exe())
                 .map(|path| path.display().to_string())
                 .unwrap_or_else(|| "未知路径".to_string()),
-            expected: false,
+            expected: is_current_process,
         });
     }
 }
@@ -218,7 +228,15 @@ pub(crate) fn kill_pids(pids: &[u32]) -> Result<()> {
 /// 逐个 PID 执行 taskkill，并返回详细失败信息而不是吞掉错误。
 pub(crate) fn taskkill_pids(pids: &[u32]) -> Result<Vec<String>> {
     let mut failures = Vec::new();
+    let current_pid = std::process::id();
     for pid in pids {
+        if *pid == current_pid {
+            failures.push(format!(
+                "PID {}：拒绝结束当前工具箱进程，避免软件自我关闭",
+                pid
+            ));
+            continue;
+        }
         let output = hidden_taskkill_command()
             .arg("/PID")
             .arg(pid.to_string())
@@ -304,6 +322,9 @@ pub(crate) fn taskkill_images(image_names: &[&str]) -> Result<Vec<String>> {
 }
 
 fn terminate_pid(pid: u32) -> Result<()> {
+    if pid == std::process::id() {
+        bail!("拒绝结束当前工具箱进程");
+    }
     unsafe {
         let handle = OpenProcess(PROCESS_TERMINATE, false, pid)
             .with_context(|| format!("OpenProcess PID {} 失败", pid))?;

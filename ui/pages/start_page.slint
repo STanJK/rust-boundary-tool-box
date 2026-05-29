@@ -8,6 +8,7 @@ export component StartPage inherits Rectangle {
     in property <bool> busy;
     in property <bool> is_admin: true;
     in property <bool> auto_mode;
+    in property <bool> vnt_no_tun: false;
     in property <bool> tutorial_launch_buttons_locked: false;
     in property <string> status_text;
     in property <string> target_text;
@@ -43,9 +44,11 @@ export component StartPage inherits Rectangle {
 
                 Action {
                     label: I18n.tr("启动 PVE", "Launch PVE", "PVE を起動");
-                    sub: "";
+                    sub: vnt_no_tun
+                        ? I18n.tr("无网卡模式不可用", "Unavailable in no-adapter mode", "アダプターなしでは使用不可")
+                        : "";
                     primary: true;
-                    enabled: has_target && !busy && !tutorial_launch_buttons_locked;
+                    enabled: has_target && !busy && !tutorial_launch_buttons_locked && !vnt_no_tun;
                     accent: #62e2c1;
                     clicked => { root.launch_pve_clicked(); }
                 }

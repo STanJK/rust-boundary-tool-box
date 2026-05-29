@@ -166,6 +166,8 @@ impl AppController {
                 .set_app_dialog_primary_text(tr(language, "确定", "OK", "OK").into());
             self.ui
                 .set_app_dialog_secondary_text(tr(language, "取消", "Cancel", "キャンセル").into());
+            self.ui.set_app_dialog_tertiary_text("".into());
+            self.ui.set_app_dialog_has_tertiary(false);
         }
 
         if self.current_target.is_none() {

@@ -27,10 +27,12 @@ pub(crate) struct VntPrefs {
     #[serde(default)]
     pub server_options: Vec<String>,
     #[serde(default)]
+    pub username: String,
+    #[serde(default)]
     pub network_code: String,
     #[serde(default)]
     pub password: String,
-    #[serde(default)]
+    #[serde(default, alias = "open_ports")]
     pub no_tun: bool,
     #[serde(default)]
     pub no_punch: bool,
@@ -45,6 +47,7 @@ impl Default for VntPrefs {
         Self {
             server_text: DEFAULT_VNT_SERVER.to_string(),
             server_options: vec![DEFAULT_VNT_SERVER.to_string()],
+            username: String::new(),
             network_code: String::new(),
             password: String::new(),
             no_tun: false,
@@ -175,6 +178,7 @@ impl AppPrefs {
             self.vnt.server_text = self.vnt.server_text.trim().to_string();
         }
         self.vnt.network_code = self.vnt.network_code.trim().to_string();
+        self.vnt.username = self.vnt.username.trim().to_string();
     }
 
     /// 19.19.90 之前的配置会把默认中文写成 language=0；升级后应迁到自动。

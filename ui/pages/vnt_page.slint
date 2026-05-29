@@ -12,6 +12,7 @@ export component VntPage inherits Rectangle {
     in-out property <string> vnt_server_text;
     in-out property <string> vnt_new_server_text;
     in property <[string]> vnt_server_options;
+    in-out property <string> vnt_username;
     in-out property <string> vnt_network_code;
     in-out property <string> vnt_password;
     in-out property <bool> vnt_no_tun;
@@ -71,13 +72,13 @@ export component VntPage inherits Rectangle {
 
                     form := Rectangle {
                         width: parent.width - 14px;
-                        height: 442px;
+                        height: 438px;
                         background: #00000000;
 
                         VerticalLayout {
                             width: parent.width;
                             height: parent.height;
-                            spacing: 7px;
+                            spacing: 8px;
 
                             Txt {
                                 text: I18n.tr("服务器地址", "Server Address", "サーバーアドレス");
@@ -127,20 +128,52 @@ export component VntPage inherits Rectangle {
                                 }
                             }
 
-                            Txt {
-                                text: I18n.tr("网络编号", "Network Code", "ネットワーク番号");
-                                color: #95a3b8;
-                                font-size: 12px;
-                                font-weight: 700;
-                            }
+                            HorizontalLayout {
+                                height: 68px;
+                                spacing: 8px;
 
-                            TextField {
-                                text <=> root.vnt_network_code;
-                                placeholder: I18n.tr("相同编号会进入同一虚拟局域网", "Same code joins the same virtual LAN", "同じ番号で同じ仮想 LAN に参加");
-                                enabled: !vnt_running && !vnt_busy;
-                                edited(text) => {
-                                    root.vnt_network_code = text;
-                                    root.vnt_settings_changed();
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 6px;
+
+                                    Txt {
+                                        text: I18n.tr("用户名", "Username", "ユーザー名");
+                                        color: #95a3b8;
+                                        font-size: 12px;
+                                        font-weight: 700;
+                                    }
+
+                                    TextField {
+                                        text <=> root.vnt_username;
+                                        placeholder: I18n.tr("玩家名", "Player name", "プレイヤー名");
+                                        enabled: !vnt_running && !vnt_busy;
+                                        edited(text) => {
+                                            root.vnt_username = text;
+                                            root.vnt_settings_changed();
+                                        }
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 6px;
+
+                                    Txt {
+                                        text: I18n.tr("网络编号", "Network Code", "ネットワーク番号");
+                                        color: #95a3b8;
+                                        font-size: 12px;
+                                        font-weight: 700;
+                                    }
+
+                                    TextField {
+                                        text <=> root.vnt_network_code;
+                                        placeholder: I18n.tr("相同编号", "Same code", "同じ番号");
+                                        enabled: !vnt_running && !vnt_busy;
+                                        edited(text) => {
+                                            root.vnt_network_code = text;
+                                            root.vnt_settings_changed();
+                                        }
+                                    }
                                 }
                             }
 
@@ -163,17 +196,17 @@ export component VntPage inherits Rectangle {
                             }
 
                             VerticalLayout {
-                                height: 156px;
+                                height: 150px;
                                 spacing: 6px;
 
                                 OptionSwitch {
                                     enabled: !vnt_running && !vnt_busy;
                                     checked: vnt_no_tun;
-                                    on-label: I18n.tr("端口模式", "Port Mode", "ポートモード");
-                                    off-label: I18n.tr("虚拟网卡模式", "Virtual Adapter", "仮想アダプター");
+                                    on-label: I18n.tr("无网卡模式", "No Adapter", "アダプターなし");
+                                    off-label: I18n.tr("网卡模式", "Adapter Mode", "アダプターモード");
                                     sub: vnt_no_tun
-                                        ? I18n.tr("不创建虚拟网卡", "No virtual adapter", "仮想アダプターを作成しない")
-                                        : I18n.tr("游戏局域网联机", "Game LAN networking", "ゲーム LAN 接続");
+                                        ? I18n.tr("不创建虚拟网卡，自动放行联机端口", "No virtual adapter; allow network ports on start", "仮想アダプターなし、起動時に通信ポートを許可")
+                                        : I18n.tr("创建虚拟网卡，按局域网方式联机", "Create a virtual adapter for LAN networking", "仮想アダプターで LAN 接続");
                                     toggled(value) => {
                                         root.vnt_no_tun = value;
                                         root.vnt_settings_changed();

@@ -27,6 +27,10 @@ impl AppController {
 
     /// 启动本地并入的 VNT 核心，并将状态流式同步到 UI。
     pub(super) fn start_vnt(&mut self) {
+        self.start_vnt_with_host(None, self.ui.get_vnt_no_tun());
+    }
+
+    fn start_vnt_with_host(&mut self, host_ip: Option<Ipv4Addr>, select_host_after_start: bool) {
         if !self.is_admin {
             self.show_error_dialog(
                 self.tr("联机", "Network", "ネットワーク"),
@@ -43,20 +47,49 @@ impl AppController {
         }
         self.save_app_prefs();
 
+        if self.ui.get_vnt_no_tun() {
+            match self.core.ensure_boundary_firewall_ports() {
+                Ok(summary) => {
+                    self.append_log(&format!("[{}] {}", core::now_text(), summary));
+                }
+                Err(error) => {
+                    let message = format!(
+                        "{}\n{}",
+                        self.tr(
+                            "开放联机端口失败，请确认以管理员模式启动。",
+                            "Failed to open network ports. Make sure the toolbox is running as administrator.",
+                            "ネットワークポートの開放に失敗しました。管理者モードで起動してください。",
+                        ),
+                        error
+                    );
+                    self.show_error_dialog(self.tr("联机", "Network", "ネットワーク"), &message);
+                    return;
+                }
+            }
+        }
+
         let options = VntLaunchOptions {
             server_text: self.ui.get_vnt_server_text().to_string(),
+            username: self.ui.get_vnt_username().to_string(),
             network_code: self.ui.get_vnt_network_code().to_string(),
             password: self.ui.get_vnt_password().to_string(),
             no_tun: self.ui.get_vnt_no_tun(),
+            port_mapping_host: host_ip,
             compress: self.ui.get_vnt_compress(),
             rtx: self.ui.get_vnt_rtx(),
             no_punch: self.ui.get_vnt_no_punch(),
         };
+        self.start_vnt_options(options, select_host_after_start);
+    }
+
+    fn start_vnt_options(&mut self, options: VntLaunchOptions, select_host_after_start: bool) {
         let tx = self.tx.clone();
         let sink = Arc::new(move |event| {
             let _ = tx.send(AppMessage::VntEvent(event));
         });
 
+        self.vnt_host_selection_pending = select_host_after_start && options.no_tun;
+        self.ui.set_show_vnt_host_dialog(false);
         self.ui.set_vnt_busy(true);
         self.ui
             .set_vnt_status_text(self.tr("启动中", "Starting", "起動中").into());
@@ -80,6 +113,7 @@ impl AppController {
                 self.vnt_session = Some(session);
             }
             Err(error) => {
+                self.vnt_host_selection_pending = false;
                 self.ui.set_vnt_busy(false);
                 self.ui.set_vnt_running(false);
                 self.ui
@@ -96,6 +130,9 @@ impl AppController {
 
     /// 请求 VNT 会话停止；最终清理结果会通过事件返回。
     pub(super) fn stop_vnt(&mut self) {
+        self.vnt_host_selection_pending = false;
+        self.vnt_restart_after_stop = None;
+        self.ui.set_show_vnt_host_dialog(false);
         if let Some(session) = self.vnt_session.as_mut() {
             session.stop();
             self.ui.set_vnt_busy(true);
@@ -135,6 +172,9 @@ impl AppController {
             VntEvent::Snapshot(snapshot) => self.apply_vnt_snapshot(snapshot),
             VntEvent::Failed(error) => {
                 self.vnt_session = None;
+                self.vnt_host_selection_pending = false;
+                self.vnt_restart_after_stop = None;
+                self.ui.set_show_vnt_host_dialog(false);
                 self.ui.set_vnt_busy(false);
                 self.ui.set_vnt_running(false);
                 self.ui
@@ -147,6 +187,41 @@ impl AppController {
             }
             VntEvent::Stopped(reason) => {
                 self.vnt_session = None;
+                self.ui.set_show_vnt_host_dialog(false);
+                if let Some(options) = self.vnt_restart_after_stop.take() {
+                    if options.port_mapping_host.is_some() {
+                        match self.vnt_mapping_port_conflicts() {
+                            Ok(conflicts) if !conflicts.is_empty() => {
+                                self.show_vnt_mapping_conflict_dialog(&conflicts);
+                                let mut snapshot = localized_vnt_idle_snapshot(self.language());
+                                snapshot.detail = self
+                                    .tr(
+                                        "端口被占用，未启动无网卡映射。",
+                                        "The port is occupied; no-adapter mapping was not started.",
+                                        "ポートが使用中のため、アダプターなしの転送は開始されませんでした。",
+                                    )
+                                    .to_string();
+                                self.apply_vnt_snapshot(snapshot);
+                                return;
+                            }
+                            Err(error) => {
+                                self.show_error_dialog(
+                                    self.tr("联机", "Network", "ネットワーク"),
+                                    &error.to_string(),
+                                );
+                                return;
+                            }
+                            _ => {}
+                        }
+                    }
+                    self.append_log(&format!(
+                        "[{}] VNT 已停止，正在以房主映射重启：{}",
+                        core::now_text(),
+                        reason
+                    ));
+                    self.start_vnt_options(options, false);
+                    return;
+                }
                 let mut snapshot = localized_vnt_idle_snapshot(self.language());
                 snapshot.detail = reason.clone();
                 self.apply_vnt_snapshot(snapshot);
@@ -177,6 +252,129 @@ impl AppController {
                 .collect(),
         );
         self.set_vnt_peer_rows(snapshot.peers.into_iter().map(vnt_peer_to_row).collect());
+        self.maybe_show_vnt_host_dialog();
+    }
+
+    fn maybe_show_vnt_host_dialog(&self) {
+        if self.vnt_host_selection_pending
+            && self.ui.get_vnt_no_tun()
+            && self.ui.get_vnt_running()
+            && !self.ui.get_vnt_busy()
+            && !self.ui.get_show_vnt_host_dialog()
+        {
+            self.ui.set_show_vnt_host_dialog(true);
+        }
+    }
+
+    pub(super) fn select_vnt_mapping_host(&mut self, address: String) {
+        let host_ip = match address.trim().parse::<Ipv4Addr>() {
+            Ok(ip) => ip,
+            Err(_) => {
+                self.show_error_dialog(
+                    self.tr("联机", "Network", "ネットワーク"),
+                    &format!("房主节点地址无效：{address}"),
+                );
+                return;
+            }
+        };
+        match self.vnt_mapping_port_conflicts() {
+            Ok(conflicts) if !conflicts.is_empty() => {
+                self.show_vnt_mapping_conflict_dialog(&conflicts);
+                return;
+            }
+            Err(error) => {
+                self.show_error_dialog(
+                    self.tr("联机", "Network", "ネットワーク"),
+                    &error.to_string(),
+                );
+                return;
+            }
+            _ => {}
+        }
+
+        let options = VntLaunchOptions {
+            server_text: self.ui.get_vnt_server_text().to_string(),
+            username: self.ui.get_vnt_username().to_string(),
+            network_code: self.ui.get_vnt_network_code().to_string(),
+            password: self.ui.get_vnt_password().to_string(),
+            no_tun: true,
+            port_mapping_host: Some(host_ip),
+            compress: self.ui.get_vnt_compress(),
+            rtx: self.ui.get_vnt_rtx(),
+            no_punch: self.ui.get_vnt_no_punch(),
+        };
+
+        self.vnt_host_selection_pending = false;
+        self.ui.set_show_vnt_host_dialog(false);
+        self.vnt_restart_after_stop = Some(options);
+        if let Some(session) = self.vnt_session.as_mut() {
+            session.stop();
+            self.ui.set_vnt_busy(true);
+            self.ui
+                .set_vnt_status_text(self.tr("重启中", "Restarting", "再起動中").into());
+            self.ui
+                .set_vnt_detail_text(format!("正在应用房主 {host_ip} 的端口映射配置").into());
+            self.append_log(&format!(
+                "[{}] 已选择无网卡房主：{}，准备重启 VNT 应用端口映射",
+                core::now_text(),
+                host_ip
+            ));
+        } else if let Some(options) = self.vnt_restart_after_stop.take() {
+            self.start_vnt_options(options, false);
+        }
+    }
+
+    pub(super) fn cancel_vnt_host_selection(&mut self) {
+        self.vnt_host_selection_pending = false;
+        self.ui.set_show_vnt_host_dialog(false);
+        self.append_log(&format!(
+            "[{}] 无网卡模式：当前设备作为房主，不创建玩家端口映射",
+            core::now_text()
+        ));
+    }
+
+    fn vnt_mapping_port_conflicts(&self) -> Result<Vec<PortConflict>> {
+        let conflicts = self.core.collect_port_conflicts()?;
+        Ok(conflicts
+            .into_iter()
+            .filter(|conflict| {
+                let protocol = conflict.protocol.to_ascii_uppercase();
+                (protocol == "TCP"
+                    && core::ONLINE_MAPPING_TCP_PORTS.contains(&(conflict.port as u16)))
+                    || (protocol == "UDP"
+                        && core::ONLINE_MAPPING_UDP_PORTS.contains(&(conflict.port as u16)))
+            })
+            .collect())
+    }
+
+    fn show_vnt_mapping_conflict_dialog(&mut self, conflicts: &[PortConflict]) {
+        let message = format!(
+            "{}\n{}\n\n{}",
+            self.tr(
+                "无网卡模式需要先占用本机 UDP 7777。",
+                "No-adapter mode needs to reserve local UDP 7777 first.",
+                "アダプターなしモードでは先にローカル UDP 7777 を確保する必要があります。",
+            ),
+            self.tr(
+                "请先关闭游戏客户端或占用该端口的程序，选择房主成功后再进游戏连接 127.0.0.1:7777。",
+                "Close the game client or the program using this port first. After host selection succeeds, start the game and connect to 127.0.0.1:7777.",
+                "先にゲームクライアントまたはこのポートを使用中のプログラムを閉じてください。ホスト選択成功後にゲームを起動し、127.0.0.1:7777 に接続してください。",
+            ),
+            format_port_conflicts(conflicts)
+        );
+        self.append_log(&format!(
+            "[{}] 无网卡映射端口被占用：{}",
+            core::now_text(),
+            format_port_conflicts(conflicts).replace('\n', "；")
+        ));
+        self.show_error_dialog(
+            self.tr(
+                "联机端口被占用",
+                "Network Port Occupied",
+                "通信ポート使用中",
+            ),
+            &message,
+        );
     }
 
     /// 为 ListView 原地同步 VNT 服务器模型。
@@ -240,6 +438,7 @@ impl AppController {
         VntPrefs {
             server_text,
             server_options,
+            username: self.ui.get_vnt_username().trim().to_string(),
             network_code: self.ui.get_vnt_network_code().trim().to_string(),
             password: self.ui.get_vnt_password().to_string(),
             no_tun: self.ui.get_vnt_no_tun(),

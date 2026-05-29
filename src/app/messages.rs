@@ -491,15 +491,23 @@ impl AppController {
                     .conflict
                     .as_ref()
                     .map(|conflict| {
-                        let prefix = if conflict.expected {
+                        let current_pid = std::process::id();
+                        let is_current_process = conflict.pid == current_pid;
+                        let prefix = if is_current_process {
+                            self.tr("工具箱联机", "Toolbox network", "ツール通信")
+                        } else if conflict.expected {
                             self.tr("目标进程", "Target process", "対象プロセス")
                         } else {
                             self.tr("异常占用", "Unexpected usage", "想定外の使用")
                         };
                         (
                             true,
-                            conflict.expected,
-                            i32::try_from(conflict.pid).unwrap_or(0),
+                            conflict.expected || is_current_process,
+                            if is_current_process {
+                                0
+                            } else {
+                                i32::try_from(conflict.pid).unwrap_or(0)
+                            },
                             format!("{prefix}：PID {} {}", conflict.pid, conflict.name),
                         )
                     })

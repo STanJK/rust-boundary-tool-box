@@ -169,6 +169,17 @@ impl AppController {
     pub(super) fn start_launch(&mut self, mode: LaunchMode) {
         let title = format!("启动 {}", mode.display_name());
         let display_title = self.localize_action_title(&title);
+        if matches!(mode, LaunchMode::Pve) && self.ui.get_vnt_no_tun() {
+            self.show_error_dialog(
+                &display_title,
+                &self.tr(
+                    "无网卡模式下不能启动 PVE，请切换到网卡模式后再启动。",
+                    "PVE cannot be launched in no-adapter mode. Switch to adapter mode first.",
+                    "アダプターなしモードでは PVE を起動できません。アダプターモードに切り替えてください。",
+                ),
+            );
+            return;
+        }
         let target = match self.require_target() {
             Ok(target) => target,
             Err(error) => {
@@ -189,7 +200,7 @@ impl AppController {
             Vec::new()
         };
         if mode.uses_login_server() && !conflicts.is_empty() {
-            self.show_confirm_dialog(
+            self.show_confirm_dialog_with_tertiary(
                 &format!(
                     "{} {}",
                     mode.display_name(),
@@ -217,6 +228,7 @@ impl AppController {
                     mode.display_name()
                 ),
                 self.tr("取消", "Cancel", "キャンセル"),
+                self.tr("仍然启动", "Launch anyway", "そのまま起動"),
                 PendingDialogAction::LaunchWithConflicts {
                     target,
                     mode,

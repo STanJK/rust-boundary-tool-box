@@ -184,15 +184,17 @@ impl InstallerCore {
             .flat_map(|group| group.iter().map(|process| process.pid))
             .collect::<Vec<_>>();
         for conflict in conflicts {
-            conflict.expected = conflict.pid > 0 && expected_pids.contains(&conflict.pid);
+            conflict.expected =
+                conflict.expected || (conflict.pid > 0 && expected_pids.contains(&conflict.pid));
         }
     }
 
     /// 结束占用必要端口的进程。
     pub fn stop_port_conflict_processes(&self, conflicts: &[PortConflict]) -> Result<String> {
         let mut pids = Vec::new();
+        let current_pid = std::process::id();
         for conflict in conflicts {
-            if conflict.pid > 0 && !pids.contains(&conflict.pid) {
+            if conflict.pid > 0 && conflict.pid != current_pid && !pids.contains(&conflict.pid) {
                 pids.push(conflict.pid);
             }
         }

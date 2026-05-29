@@ -242,6 +242,7 @@ impl AppController {
         );
         ui.set_show_drive_dialog(false);
         ui.set_show_app_dialog(false);
+        ui.set_show_vnt_host_dialog(false);
         ui.set_app_dialog_confirm(false);
         ui.set_app_dialog_input(false);
         ui.set_app_dialog_error(false);
@@ -251,8 +252,11 @@ impl AppController {
         ui.set_app_dialog_input_text("".into());
         ui.set_app_dialog_primary_text(i18n::tr(language, "确定", "OK", "OK").into());
         ui.set_app_dialog_secondary_text(i18n::tr(language, "取消", "Cancel", "キャンセル").into());
+        ui.set_app_dialog_tertiary_text("".into());
+        ui.set_app_dialog_has_tertiary(false);
         ui.set_vnt_server_text(vnt_prefs.server_text.into());
         ui.set_vnt_new_server_text("".into());
+        ui.set_vnt_username(vnt_prefs.username.into());
         ui.set_vnt_network_code(vnt_prefs.network_code.into());
         ui.set_vnt_password(vnt_prefs.password.into());
         ui.set_vnt_no_tun(vnt_prefs.no_tun);
@@ -282,6 +286,8 @@ impl AppController {
             vnt_server_model,
             vnt_peer_model,
             vnt_session: None,
+            vnt_host_selection_pending: false,
+            vnt_restart_after_stop: None,
             system_report: None,
             app_prefs,
             is_admin,
@@ -541,6 +547,20 @@ impl AppController {
         }
         {
             let controller = Rc::clone(controller);
+            app.on_vnt_host_selected(move |address| {
+                controller
+                    .borrow_mut()
+                    .select_vnt_mapping_host(address.to_string());
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_vnt_host_cancelled(move || {
+                controller.borrow_mut().cancel_vnt_host_selection();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
             app.on_vnt_settings_changed(move || {
                 controller.borrow_mut().save_app_prefs();
             });
@@ -580,6 +600,12 @@ impl AppController {
             let controller = Rc::clone(controller);
             app.on_app_dialog_secondary(move || {
                 controller.borrow_mut().handle_dialog_secondary();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_app_dialog_tertiary(move || {
+                controller.borrow_mut().handle_dialog_tertiary();
             });
         }
         {

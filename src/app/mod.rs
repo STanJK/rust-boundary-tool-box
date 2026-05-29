@@ -7,6 +7,7 @@ use crate::{AppWindow, DriveRow, PortRow, ProxyRow, ServerRow, VntPeerRow, VntSe
 use std::cell::RefCell;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
+use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
@@ -175,6 +176,8 @@ struct AppController {
     vnt_server_model: Rc<VecModel<VntServerRow>>,
     vnt_peer_model: Rc<VecModel<VntPeerRow>>,
     vnt_session: Option<VntSession>,
+    vnt_host_selection_pending: bool,
+    vnt_restart_after_stop: Option<VntLaunchOptions>,
     system_report: Option<SystemCheckReport>,
     app_prefs: AppPrefs,
     is_admin: bool,
