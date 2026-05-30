@@ -173,9 +173,9 @@ impl AppController {
             self.show_error_dialog(
                 &display_title,
                 &self.tr(
-                    "无网卡模式下不能启动 PVE，请切换到网卡模式后再启动。",
-                    "PVE cannot be launched in no-adapter mode. Switch to adapter mode first.",
-                    "アダプターなしモードでは PVE を起動できません。アダプターモードに切り替えてください。",
+                    "无网卡模式下不能同时启动 PVE 服务端，请切换到网卡模式后再启动。",
+                    "The PVE server cannot be launched in no-adapter mode. Switch to adapter mode first.",
+                    "アダプターなしモードでは PVE サーバーを同時起動できません。アダプターモードに切り替えてください。",
                 ),
             );
             return;
@@ -301,6 +301,64 @@ impl AppController {
                 }
             }
         });
+    }
+
+    /// 从联机节点列表加入指定虚拟 IP 的 PVE 房主。
+    pub(super) fn start_join_vnt_peer(&mut self, address: String) {
+        let title = self.tr("加入联机", "Join Network", "ネットワーク参加");
+        if !self.ui.get_vnt_running() {
+            self.show_error_dialog(
+                title,
+                self.tr(
+                    "请先启动联机平台，再从联机节点列表加入。",
+                    "Start the network platform before joining from the peer list.",
+                    "ノード一覧から参加する前にネットワークを開始してください。",
+                ),
+            );
+            return;
+        }
+        let peer_ip = match address.trim().parse::<Ipv4Addr>() {
+            Ok(ip) => ip,
+            Err(_) => {
+                self.show_error_dialog(title, &format!("联机节点地址无效：{address}"));
+                return;
+            }
+        };
+        let target = match self.require_target() {
+            Ok(target) => target,
+            Err(error) => {
+                self.show_error_dialog(title, &error.to_string());
+                return;
+            }
+        };
+
+        self.ui.set_busy(true);
+        self.ui.set_install_progress_visible(false);
+        self.ui.set_status_text(
+            format!("{} {}...", self.tr("加入中", "Joining", "参加中"), peer_ip).into(),
+        );
+        let core = self.core.clone();
+        let tx = self.tx.clone();
+        thread::spawn(
+            move || match core.launch_pve_client_to_peer(&target, peer_ip) {
+                Ok(dialog) => {
+                    let _ = tx.send(AppMessage::ActionFinished {
+                        title: "加入联机".to_string(),
+                        status: "完成".to_string(),
+                        dialog,
+                        process_status: None,
+                        target: Some(target),
+                    });
+                }
+                Err(error) => {
+                    let _ = tx.send(AppMessage::ActionFailed {
+                        title: "加入联机".to_string(),
+                        status: "执行失败".to_string(),
+                        error: error.to_string(),
+                    });
+                }
+            },
+        );
     }
 
     /// 在工作线程中运行进程和端口诊断。

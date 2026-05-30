@@ -129,6 +129,9 @@ impl AppController {
             "字体安装" => self
                 .tr("字体安装", "Font Install", "フォントインストール")
                 .to_string(),
+            "加入联机" => self
+                .tr("加入联机", "Join Network", "ネットワーク参加")
+                .to_string(),
             value if value.starts_with("启动 ") => {
                 value.replacen("启动", self.tr("启动", "Launch", "起動"), 1)
             }

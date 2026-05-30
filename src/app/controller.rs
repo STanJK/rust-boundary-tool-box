@@ -172,6 +172,7 @@ impl AppController {
             )
             .into(),
         );
+        ui.set_launch_pve_server(app_prefs.launch_pve_server);
         ui.set_process_status_text(
             i18n::tr(
                 language,
@@ -463,14 +464,21 @@ impl AppController {
         }
         {
             let controller = Rc::clone(controller);
-            app.on_launch_pvp_clicked(move || {
-                controller.borrow_mut().start_launch(LaunchMode::Pvp);
+            app.on_launch_client_clicked(move || {
+                let mode = if controller.borrow().ui.get_launch_pve_server() {
+                    LaunchMode::Pve
+                } else {
+                    LaunchMode::Pvp
+                };
+                controller.borrow_mut().start_launch(mode);
             });
         }
         {
             let controller = Rc::clone(controller);
-            app.on_launch_pve_clicked(move || {
-                controller.borrow_mut().start_launch(LaunchMode::Pve);
+            app.on_launch_pve_server_changed(move |enabled| {
+                let mut controller = controller.borrow_mut();
+                controller.app_prefs.launch_pve_server = enabled;
+                controller.save_app_prefs();
             });
         }
         {
@@ -543,6 +551,14 @@ impl AppController {
                 controller
                     .borrow_mut()
                     .add_vnt_server_option(address.to_string());
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_vnt_join_peer_clicked(move |address| {
+                controller
+                    .borrow_mut()
+                    .start_join_vnt_peer(address.to_string());
             });
         }
         {

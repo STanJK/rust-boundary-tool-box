@@ -1124,8 +1124,32 @@ fn localize_dialog_line(line: &str, language: i32) -> String {
             "Payload.dll と ProjectReboundServerLauncher.exe をオンライン Release から更新しました。",
         )
         .to_string(),
-        "PVP 启动完成。" => i18n::tr(language, "PVP 启动完成。", "PVP launch complete.", "PVP 起動完了。").to_string(),
-        "PVE 启动完成。" => i18n::tr(language, "PVE 启动完成。", "PVE launch complete.", "PVE 起動完了。").to_string(),
+        "客户端启动完成。" => i18n::tr(
+            language,
+            "客户端启动完成。",
+            "Client launch complete.",
+            "クライアントの起動が完了しました。",
+        )
+        .to_string(),
+        "客户端和 PVE 服务端启动完成。" => i18n::tr(
+            language,
+            "客户端和 PVE 服务端启动完成。",
+            "Client and PVE server launch complete.",
+            "クライアントと PVE サーバーの起動が完了しました。",
+        )
+        .to_string(),
+        value if value.starts_with("联机客户端启动完成，正在加入 ") => format!(
+            "{}{}",
+            i18n::tr(
+                language,
+                "联机客户端启动完成，正在加入 ",
+                "Network client launch complete, joining ",
+                "ネットワーククライアントの起動が完了しました。参加先: "
+            ),
+            value
+                .trim_start_matches("联机客户端启动完成，正在加入 ")
+                .trim_end_matches('。')
+        ),
         "卸载完成。" => i18n::tr(language, "卸载完成。", "Uninstall complete.", "アンインストール完了。").to_string(),
         value if value.starts_with("BoundaryMetaServer 已从 GitHub 在线安装：") => format!(
             "{}{}",

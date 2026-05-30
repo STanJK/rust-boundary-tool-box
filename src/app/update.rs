@@ -14,6 +14,7 @@ use serde::Deserialize;
 
 use crate::core::{
     APP_VERSION, CREATE_NO_WINDOW, InstallProgress, ProgressReporter, build_blocking_http_client,
+    fetch_project_rebound_mirror_info,
 };
 
 const RELEASES_API: &str =
@@ -86,8 +87,12 @@ pub(crate) fn check_latest_release(
         })
         .map(|asset| asset.browser_download_url.clone());
 
-    let (pr_tag, pr_published, pr_url) = fetch_project_rebound_tag(&client)
-        .map(|(tag, date, url)| (Some(tag), date, url))
+    let (pr_tag, pr_published, pr_url) = fetch_project_rebound_mirror_info(network_proxy_url)
+        .map(|info| (Some(info.tag), info.modified_at, Some(info.download_url)))
+        .or_else(|mirror_error| {
+            log::warn!("Failed to fetch ProjectRebound mirror info: {mirror_error}");
+            fetch_project_rebound_github_tag(&client).map(|(tag, date, url)| (Some(tag), date, url))
+        })
         .unwrap_or_else(|e| {
             log::warn!("Failed to fetch ProjectRebound release info: {e}");
             (None, None, None)
@@ -118,7 +123,7 @@ pub(crate) fn check_latest_release(
 }
 
 /// 查询 ProjectRebound 最新稳定 Release 的 tag、发布时间和页面地址。
-fn fetch_project_rebound_tag(
+fn fetch_project_rebound_github_tag(
     client: &reqwest::blocking::Client,
 ) -> Result<(String, Option<String>, Option<String>)> {
     let text = client

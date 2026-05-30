@@ -40,6 +40,7 @@ export component AppWindow inherits Window {
     in-out property <string> target_text: I18n.tr("未解析到有效的安装目录", "No valid install path resolved", "有効なインストール先が見つかりません");
     in-out property <bool> auto_mode: true;
     in-out property <string> status_text: I18n.tr("准备就绪", "Ready", "準備完了");
+    in-out property <bool> launch_pve_server: false;
     in-out property <string> process_status_text: I18n.tr("运行进程：未检测", "Runtime processes: not checked", "実行中プロセス: 未確認");
     in-out property <string> system_status_text: I18n.tr("系统检查：未检测", "System check: not checked", "システムチェック: 未確認");
     in-out property <bool> system_status_warning: false;
@@ -127,8 +128,8 @@ export component AppWindow inherits Window {
     // 核心操作回调。
     callback install_clicked();
     callback uninstall_clicked();
-    callback launch_pvp_clicked();
-    callback launch_pve_clicked();
+    callback launch_client_clicked();
+    callback launch_pve_server_changed(value: bool);
     callback detect_processes_clicked();
     callback stop_processes_clicked();
     callback stop_port_process_clicked(protocol: string, port: int, pid: int);
@@ -147,6 +148,7 @@ export component AppWindow inherits Window {
     callback vnt_stop_clicked();
     callback vnt_refresh_clicked();
     callback vnt_add_server_clicked(address: string);
+    callback vnt_join_peer_clicked(address: string);
     callback vnt_host_selected(address: string);
     callback vnt_host_cancelled();
     callback vnt_settings_changed();
@@ -262,12 +264,13 @@ export component AppWindow inherits Window {
                     is_admin: root.is_admin;
                     auto_mode: root.auto_mode;
                     vnt_no_tun: root.vnt_no_tun;
+                    launch_pve_server <=> root.launch_pve_server;
                     tutorial_launch_buttons_locked: root.tutorial_active && root.tutorial_step == 6;
                     status_text: root.status_text;
                     target_text: root.target_text;
                     detected_text: root.detected_text;
-                    launch_pvp_clicked => { root.launch_pvp_clicked(); }
-                    launch_pve_clicked => { root.launch_pve_clicked(); }
+                    launch_client_clicked => { root.launch_client_clicked(); }
+                    launch_pve_server_changed(value) => { root.launch_pve_server_changed(value); }
                     install_clicked => { root.install_clicked(); }
                     uninstall_clicked => { root.uninstall_clicked(); }
                     scan_clicked => { root.scan_clicked(); }
@@ -340,6 +343,7 @@ export component AppWindow inherits Window {
                     vnt_stop_clicked => { root.vnt_stop_clicked(); }
                     vnt_refresh_clicked => { root.vnt_refresh_clicked(); }
                     vnt_add_server_clicked(address) => { root.vnt_add_server_clicked(address); }
+                    vnt_join_peer_clicked(address) => { root.vnt_join_peer_clicked(address); }
                     vnt_settings_changed => { root.vnt_settings_changed(); }
                 }
 

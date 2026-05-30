@@ -13,7 +13,7 @@ use std::sync::{
 use serde::{Deserialize, Serialize};
 
 /// 显示在 UI 中并写入安装元数据的应用版本。
-pub const APP_VERSION: &str = "19.20.13";
+pub const APP_VERSION: &str = "19.20.14";
 /// 游戏 Boundary 的 Steam App ID。
 pub const APP_ID: &str = "1364020";
 /// 用于校验 Binaries\Win64 目录的游戏主程序。
@@ -32,6 +32,13 @@ pub const DEFAULT_GITHUB_PROXY_PREFIX: &str = "https://git-proxy.cubland.icu/";
 /// 固定测试 tag 已停用，安装时按最新稳定 Release 拉取。
 pub const PROJECT_REBOUND_RELEASE_URL: &str =
     "https://github.com/STanJK/ProjectRebound/releases/download/{tag}/Release.zip";
+/// ProjectRebound 国内镜像直链；安装时优先使用，失败后回退 GitHub。
+pub const PROJECT_REBOUND_MIRROR_RELEASE_URL: &str =
+    "http://8.163.85.8:5244/d/prb/ProjectRebound-latest.zip";
+/// ProjectRebound 国内镜像文件列表 API，用于读取当前镜像版本号。
+pub const PROJECT_REBOUND_MIRROR_LIST_API: &str = "http://8.163.85.8:5244/api/fs/list";
+/// ProjectRebound 国内镜像目录。
+pub const PROJECT_REBOUND_MIRROR_DIR: &str = "/prb";
 /// 这些文件刻意从线上获取，而不是放进 payload.zip。
 pub const PROJECT_REBOUND_ONLINE_FILES: &[&str] = &[
     "Payload.dll",
@@ -308,8 +315,8 @@ pub enum LaunchMode {
 impl LaunchMode {
     pub fn display_name(self) -> &'static str {
         match self {
-            Self::Pvp => "PVP",
-            Self::Pve => "PVE",
+            Self::Pvp => "客户端",
+            Self::Pve => "客户端 + PVE 服务端",
         }
     }
 
@@ -358,6 +365,7 @@ pub(crate) mod metadata;
 pub(crate) mod pathing;
 pub(crate) mod payload;
 pub(crate) mod process;
+pub(crate) mod project_rebound;
 pub(crate) mod runtime_ops;
 pub(crate) mod steam;
 pub(crate) mod system_checks;
@@ -369,5 +377,6 @@ pub use installer::{
     proxied_github_url,
 };
 pub use process::format_port_conflicts;
+pub use project_rebound::fetch_project_rebound_mirror_info;
 pub use system_checks::{FirewallCheck, NvidiaDriverCheck, SystemCheckReport};
 pub use util::{is_running_as_administrator, now_text};

@@ -78,6 +78,8 @@ pub(crate) struct AppPrefs {
     #[serde(default)]
     pub network_proxy_url: String,
     #[serde(default)]
+    pub launch_pve_server: bool,
+    #[serde(default)]
     pub vnt: VntPrefs,
     #[serde(default)]
     pub tutorial_completed: bool,
@@ -90,6 +92,7 @@ impl Default for AppPrefs {
             language_default_migrated: true,
             github_proxy_prefix: default_github_proxy_prefix(),
             network_proxy_url: String::new(),
+            launch_pve_server: false,
             vnt: VntPrefs::default(),
             tutorial_completed: false,
         }
@@ -295,6 +298,7 @@ mod tests {
             language_default_migrated: false,
             github_proxy_prefix: String::new(),
             network_proxy_url: String::new(),
+            launch_pve_server: false,
             vnt: VntPrefs::default(),
             tutorial_completed: false,
         };
@@ -312,6 +316,7 @@ mod tests {
             language_default_migrated: true,
             github_proxy_prefix: String::new(),
             network_proxy_url: String::new(),
+            launch_pve_server: false,
             vnt: VntPrefs::default(),
             tutorial_completed: false,
         };

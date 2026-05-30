@@ -26,6 +26,12 @@ use super::payload::{
 use super::util::{ensure_dir, hidden_command, iso_now};
 use super::*;
 
+struct ProjectReboundDownload {
+    source_url: String,
+    tag: String,
+    bytes: Vec<u8>,
+}
+
 impl InstallerCore {
     /// 在触碰目标文件前确认内嵌载荷条目齐全。
     pub fn validate_payload(&self) -> Result<()> {
@@ -50,6 +56,116 @@ impl InstallerCore {
         Ok(())
     }
 
+    fn download_project_rebound_with_fallback(
+        &self,
+        progress: &ProgressReporter,
+        cancel: &InstallCancelToken,
+        network_proxy_url: &str,
+    ) -> Result<ProjectReboundDownload> {
+        let mirror_info = match fetch_project_rebound_mirror_info(network_proxy_url) {
+            Ok(info) => Some(info),
+            Err(error) => {
+                self.log(format!(
+                    "读取 ProjectRebound 镜像版本失败，将直接尝试 latest.zip：{}",
+                    error
+                ));
+                None
+            }
+        };
+        let mirror_url = mirror_info
+            .as_ref()
+            .map(|info| info.download_url.as_str())
+            .unwrap_or(PROJECT_REBOUND_MIRROR_RELEASE_URL)
+            .to_string();
+        let mirror_detail = mirror_info
+            .as_ref()
+            .map(|info| match info.modified_at.as_deref() {
+                Some(modified) => format!("{}，更新时间 {}", info.tag, modified),
+                None => info.tag.clone(),
+            })
+            .unwrap_or_else(|| "latest".to_string());
+        self.log(format!(
+            "优先下载 ProjectRebound 镜像版本：{} ({})",
+            mirror_url, mirror_detail
+        ));
+        let project_download_progress = |downloaded, total| {
+            report_download_progress(
+                progress,
+                0.06,
+                0.30,
+                "下载 ProjectRebound",
+                "ProjectRebound-latest.zip",
+                downloaded,
+                total,
+            );
+        };
+
+        match download_project_rebound_release(
+            &mirror_url,
+            network_proxy_url,
+            Some(&project_download_progress),
+            Some(cancel),
+        ) {
+            Ok(bytes) => {
+                let tag = mirror_info
+                    .as_ref()
+                    .map(|info| info.tag.clone())
+                    .unwrap_or_else(|| self.fetch_project_rebound_github_tag_or_default());
+                self.log(format!("ProjectRebound 镜像下载完成：{}", mirror_url));
+                Ok(ProjectReboundDownload {
+                    source_url: mirror_url,
+                    tag,
+                    bytes,
+                })
+            }
+            Err(error) => {
+                if cancel.is_cancelled() {
+                    return Err(error);
+                }
+                let mirror_error = error.to_string();
+                self.log(format!(
+                    "ProjectRebound 镜像下载失败，回退 GitHub：{}",
+                    mirror_error
+                ));
+                let github_tag = self.fetch_project_rebound_github_tag_or_default();
+                let github_url = self
+                    .proxied_github_url(&PROJECT_REBOUND_RELEASE_URL.replace("{tag}", &github_tag));
+                self.log(format!(
+                    "下载 ProjectRebound GitHub 回退版本：{}",
+                    github_url
+                ));
+                let bytes = download_project_rebound_release(
+                    &github_url,
+                    network_proxy_url,
+                    Some(&project_download_progress),
+                    Some(cancel),
+                )
+                .with_context(|| {
+                    format!("ProjectRebound 镜像下载失败：{mirror_error}；GitHub 回退下载也失败")
+                })?;
+                Ok(ProjectReboundDownload {
+                    source_url: github_url,
+                    tag: github_tag,
+                    bytes,
+                })
+            }
+        }
+    }
+
+    fn fetch_project_rebound_github_tag_or_default(&self) -> String {
+        fetch_project_rebound_latest_tag(
+            &self.proxied_github_url(PROJECT_REBOUND_LATEST_RELEASE_API),
+            &self.network_proxy_url(),
+        )
+        .unwrap_or_else(|error| {
+            self.log(format!(
+                "读取 ProjectRebound GitHub 版本失败，使用默认 V0.8.0：{}",
+                error
+            ));
+            "V0.8.0".to_string()
+        })
+    }
+
     /// 将工具箱载荷安装或更新到所选游戏目录。
     ///
     /// 在线依赖会先下载并完整校验，然后才替换目标文件。
@@ -68,35 +184,11 @@ impl InstallerCore {
         validate_win64_path(target_win64)?;
         check_install_cancel(&cancel)?;
         let network_proxy_url = self.network_proxy_url();
-        let pr_tag = fetch_project_rebound_latest_tag(
-            &self.proxied_github_url(PROJECT_REBOUND_LATEST_RELEASE_API),
-            &network_proxy_url,
-        )
-        .unwrap_or_else(|_| "V0.8.0".to_string());
-        let project_rebound_url =
-            self.proxied_github_url(&PROJECT_REBOUND_RELEASE_URL.replace("{tag}", &pr_tag));
+        let project_rebound =
+            self.download_project_rebound_with_fallback(&progress, &cancel, &network_proxy_url)?;
+        let project_rebound_url = project_rebound.source_url.clone();
+        let project_rebound_version = Some(project_rebound.tag.clone());
         let boundary_meta_server_url = self.proxied_github_url(BOUNDARY_META_SERVER_ARCHIVE_URL);
-        self.log(format!(
-            "下载 ProjectRebound 在线版本：{}",
-            project_rebound_url
-        ));
-        let project_download_progress = |downloaded, total| {
-            report_download_progress(
-                &progress,
-                0.06,
-                0.30,
-                "下载 ProjectRebound",
-                "Release.zip",
-                downloaded,
-                total,
-            );
-        };
-        let project_rebound_release = download_project_rebound_release(
-            &project_rebound_url,
-            &network_proxy_url,
-            Some(&project_download_progress),
-            Some(&cancel),
-        )?;
         check_install_cancel(&cancel)?;
         report_install_progress(
             &progress,
@@ -104,7 +196,7 @@ impl InstallerCore {
             "安装 ProjectRebound",
             "解压 Release.zip 到游戏目录。",
         );
-        extract_zip_to_dir(&project_rebound_release, target_win64)
+        extract_zip_to_dir(&project_rebound.bytes, target_win64)
             .context("解压 ProjectRebound Release.zip 失败")?;
         check_install_cancel(&cancel)?;
         self.log(format!(
@@ -305,11 +397,6 @@ impl InstallerCore {
             "生成 state.json 和安装标记。",
         );
         check_install_cancel(&cancel)?;
-        let project_rebound_version = fetch_project_rebound_latest_tag(
-            &self.proxied_github_url(PROJECT_REBOUND_LATEST_RELEASE_API),
-            &self.network_proxy_url(),
-        )
-        .ok();
         if let Some(ref tag) = project_rebound_version {
             let _ = std::fs::write(target_win64.join("project_rebound_version.txt"), tag);
         }

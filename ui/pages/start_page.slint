@@ -1,4 +1,4 @@
-import { Action } from "../components/controls.slint";
+import { Action, OptionSwitch } from "../components/controls.slint";
 import { InfoBox, Panel, TitleBlock } from "../components/surfaces.slint";
 import { I18n } from "../i18n.slint";
 
@@ -9,12 +9,13 @@ export component StartPage inherits Rectangle {
     in property <bool> is_admin: true;
     in property <bool> auto_mode;
     in property <bool> vnt_no_tun: false;
+    in-out property <bool> launch_pve_server: false;
     in property <bool> tutorial_launch_buttons_locked: false;
     in property <string> status_text;
     in property <string> target_text;
     in property <string> detected_text;
-    callback launch_pvp_clicked();
-    callback launch_pve_clicked();
+    callback launch_client_clicked();
+    callback launch_pve_server_changed(value: bool);
     callback install_clicked();
     callback uninstall_clicked();
     callback scan_clicked();
@@ -38,27 +39,37 @@ export component StartPage inherits Rectangle {
                 TitleBlock {
                     title: I18n.tr("启动模式", "Launch Mode", "起動モード");
                     sub: has_target
-                        ? I18n.tr("选择 PVP 或 PVE 启动流程", "Choose the PVP or PVE launch flow", "PVP または PVE の起動フローを選択")
+                        ? I18n.tr("选择客户端启动方式", "Choose how the client starts", "クライアントの起動方式を選択")
                         : I18n.tr("先完成目录识别后再启动", "Resolve the game path before launching", "起動前にゲームパスを設定してください");
                 }
 
                 Action {
-                    label: I18n.tr("启动 PVE", "Launch PVE", "PVE を起動");
-                    sub: vnt_no_tun
-                        ? I18n.tr("无网卡模式不可用", "Unavailable in no-adapter mode", "アダプターなしでは使用不可")
-                        : "";
+                    label: I18n.tr("启动客户端", "Launch Client", "クライアント起動");
+                    sub: launch_pve_server
+                        ? (vnt_no_tun
+                            ? I18n.tr("无网卡模式不能同时启动服务端", "Server launch is unavailable in no-adapter mode", "アダプターなしではサーバー同時起動不可")
+                            : I18n.tr("同时启动 PVE 服务端", "Also launch the PVE server", "PVE サーバーも同時起動"))
+                        : I18n.tr("只启动游戏客户端", "Client only", "クライアントのみ");
                     primary: true;
-                    enabled: has_target && !busy && !tutorial_launch_buttons_locked && !vnt_no_tun;
+                    enabled: has_target && !busy && !tutorial_launch_buttons_locked && !(launch_pve_server && vnt_no_tun);
                     accent: #62e2c1;
-                    clicked => { root.launch_pve_clicked(); }
+                    clicked => { root.launch_client_clicked(); }
                 }
 
-                Action {
-                    label: I18n.tr("启动 PVP", "Launch PVP", "PVP を起動");
-                    sub: "";
-                    enabled: has_target && !busy && !tutorial_launch_buttons_locked;
-                    accent: #a8d8ff;
-                    clicked => { root.launch_pvp_clicked(); }
+                OptionSwitch {
+                    checked: root.launch_pve_server;
+                    enabled: !busy && !tutorial_launch_buttons_locked;
+                    on-label: I18n.tr("同时启动 PVE 服务端", "Also launch the PVE server", "PVE サーバーも同時起動");
+                    off-label: I18n.tr("同时启动 PVE 服务端", "Also launch the PVE server", "PVE サーバーも同時起動");
+                    sub: root.launch_pve_server
+                        ? (vnt_no_tun
+                            ? I18n.tr("请切换到网卡模式后使用", "Switch to adapter mode first", "アダプターモードに切替後に使用")
+                            : I18n.tr("开启：客户端 + 本机服务端", "On: client + local server", "オン: クライアント + ローカルサーバー"))
+                        : I18n.tr("关闭：只启动客户端", "Off: client only", "オフ: クライアントのみ");
+                    toggled(value) => {
+                        root.launch_pve_server = value;
+                        root.launch_pve_server_changed(value);
+                    }
                 }
 
                 HorizontalLayout {

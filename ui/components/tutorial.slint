@@ -156,7 +156,7 @@ export component TutorialOverlay inherits Rectangle {
     property <length> start-action-x: start-panel-x + 28px;
     property <length> start-action-w: 414px;
     property <length> start-pve-y: start-panel-y + 100px;
-    property <length> start-pvp-y: start-panel-y + 208px;
+    property <length> start-server-toggle-y: start-panel-y + 208px;
     property <length> install-y: start-panel-y + 282px;
     property <length> install-w: 201px;
 
@@ -215,7 +215,7 @@ export component TutorialOverlay inherits Rectangle {
     property <length> launch-hole-x: start-action-x;
     property <length> launch-hole-y: start-pve-y;
     property <length> launch-hole-w: start-action-w;
-    property <length> launch-hole-h: 162px;
+    property <length> launch-hole-h: 156px;
 
     property <length> block-x: primary-hole ? hole-x : launch-hole-x;
     property <length> block-y: primary-hole ? hole-y : launch-hole-y;
@@ -287,9 +287,9 @@ export component TutorialOverlay inherits Rectangle {
 
     if launch-hole : SpotlightRing {
         x: start-action-x - dim-pad;
-        y: start-pvp-y - dim-pad;
+        y: start-server-toggle-y - dim-pad;
         width: start-action-w + dim-pad * 2;
-        height: 54px + dim-pad * 2;
+        height: 48px + dim-pad * 2;
         radius: 18px;
         accent: #a8d8ff;
     }
@@ -366,21 +366,21 @@ export component TutorialOverlay inherits Rectangle {
     if step == 6 : TutorialTag {
         x: start-action-x + start-action-w + 24px;
         y: start-pve-y + 6px;
-        text: "点击此按钮会自动启动 PVE 服务端和进入游戏。";
+        text: "点击此按钮会启动游戏客户端。";
         accent: #62e2c1;
     }
 
     if step == 6 : TutorialTag {
         x: start-action-x + start-action-w + 24px;
-        y: start-pvp-y - 2px;
-        text: "点击此按钮只会启动游戏客户端。";
+        y: start-server-toggle-y - 2px;
+        text: "打开此开关会在启动客户端时同时启动 PVE 服务端。";
         accent: #a8d8ff;
     }
 
     if step == 6 : TutorialBubble {
         x: min(max(18px, shell-x + shell-width - self.width), parent.width - self.width - 18px);
         y: max(46px, tab-y - self.height - 18px);
-        text: "启动 PVE 和启动 PVP 在教程中暂时不可点击。";
+        text: "启动按钮和服务端开关在教程中暂时不可点击。";
         action-label: "下一步";
         action_clicked => { root.next_clicked(); }
         skip_clicked => { root.skip_clicked(); }

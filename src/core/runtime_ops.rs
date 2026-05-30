@@ -1,5 +1,6 @@
 //! InstallerCore 启动、进程和端口运行时操作。
 
+use std::net::Ipv4Addr;
 use std::path::Path;
 use std::process::Command;
 use std::thread;
@@ -344,13 +345,23 @@ impl InstallerCore {
         )
     }
 
-    /// 根据用户选择启动 PVP 或 PVE。
+    /// 根据用户选择启动客户端，必要时同时启动 PVE 服务端。
     pub fn launch(&self, target_win64: &Path, mode: LaunchMode) -> Result<String> {
         self.ensure_steam_ready_for_launch()?;
         match mode {
             LaunchMode::Pvp => self.launch_pvp(target_win64),
             LaunchMode::Pve => self.launch_pve(target_win64),
         }
+    }
+
+    /// 以 PVE 客户端参数加入指定虚拟 IP 的房主节点。
+    pub fn launch_pve_client_to_peer(
+        &self,
+        target_win64: &Path,
+        peer_ip: Ipv4Addr,
+    ) -> Result<String> {
+        self.ensure_steam_ready_for_launch()?;
+        self.launch_pve_client_match(target_win64, peer_ip)
     }
 
     /// 启动登录服务器。
@@ -368,7 +379,7 @@ impl InstallerCore {
         Ok(())
     }
 
-    /// 启动 PVP 流程：登录服务器和游戏，不启动 ProjectRebound 包装器。
+    /// 只启动客户端流程：登录服务器和游戏，不启动 ProjectRebound 包装器。
     fn launch_pvp(&self, target_win64: &Path) -> Result<String> {
         validate_win64_path(target_win64)?;
         let files = self.validate_launch_files(target_win64, LaunchMode::Pvp)?;
@@ -376,21 +387,49 @@ impl InstallerCore {
 
         self.launch_login_server(&files)?;
         thread::sleep(Duration::from_secs(5));
-        self.log(format!("启动 PVP 游戏：{}", files.game_exe.display()));
+        self.log(format!("启动客户端游戏：{}", files.game_exe.display()));
         Command::new(&files.game_exe)
             .current_dir(target_win64)
             .arg(format!("-LogicServerURL={LOCAL_LOGIC_SERVER_URL}"))
             .spawn()
-            .context("启动 PVP 游戏失败")?;
+            .context("启动客户端游戏失败")?;
 
-        let mut notes = vec!["PVP 启动完成。".to_string()];
+        let mut notes = vec!["客户端启动完成。".to_string()];
         if let Some(path) = cleaned {
             notes.push(format!("并已清理冲突配置：{}", path.display()));
         }
         Ok(notes.join("\n"))
     }
 
-    /// 启动登录服务器、ProjectRebound 包装器和 PVE 游戏。
+    /// 启动本地登录服务器，并让客户端连接指定 PVE 房主地址。
+    fn launch_pve_client_match(&self, target_win64: &Path, match_ip: Ipv4Addr) -> Result<String> {
+        validate_win64_path(target_win64)?;
+        let files = self.validate_launch_files(target_win64, LaunchMode::Pvp)?;
+        let cleaned = clean_engine_ini(self.logger.clone())?;
+
+        self.launch_login_server(&files)?;
+        thread::sleep(Duration::from_secs(5));
+
+        self.log(format!(
+            "启动联机客户端：{} -> {}",
+            files.game_exe.display(),
+            match_ip
+        ));
+        Command::new(&files.game_exe)
+            .current_dir(target_win64)
+            .arg(format!("-LogicServerURL={LOCAL_LOGIC_SERVER_URL}"))
+            .arg(format!("-match={match_ip}"))
+            .spawn()
+            .context("启动联机客户端失败")?;
+
+        let mut notes = vec![format!("联机客户端启动完成，正在加入 {match_ip}。")];
+        if let Some(path) = cleaned {
+            notes.push(format!("并已清理冲突配置：{}", path.display()));
+        }
+        Ok(notes.join("\n"))
+    }
+
+    /// 启动登录服务器、ProjectRebound 包装器、PVE 服务端和游戏客户端。
     fn launch_pve(&self, target_win64: &Path) -> Result<String> {
         validate_win64_path(target_win64)?;
         let files = self.validate_launch_files(target_win64, LaunchMode::Pve)?;
@@ -410,15 +449,15 @@ impl InstallerCore {
             .context("启动 Server Launcher 失败")?;
         thread::sleep(Duration::from_secs(2));
 
-        self.log(format!("启动 PVE 游戏：{}", files.game_exe.display()));
+        self.log(format!("启动客户端游戏：{}", files.game_exe.display()));
         Command::new(&files.game_exe)
             .current_dir(target_win64)
             .arg(format!("-LogicServerURL={LOCAL_LOGIC_SERVER_URL}"))
             .arg("-match=127.0.0.1")
             .spawn()
-            .context("启动 PVE 游戏失败")?;
+            .context("启动客户端游戏失败")?;
 
-        let mut notes = vec!["PVE 启动完成。".to_string()];
+        let mut notes = vec!["客户端和 PVE 服务端启动完成。".to_string()];
         if let Some(path) = cleaned {
             notes.push(format!("并已清理冲突配置：{}", path.display()));
         }

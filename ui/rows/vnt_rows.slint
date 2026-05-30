@@ -7,6 +7,9 @@ export component VntPeerLine inherits Rectangle {
     in property <string> address;
     in property <string> detail;
     in property <bool> online: false;
+    callback join_clicked(address: string);
+
+    property <bool> join-enabled: online && address != "";
 
     height: 62px;
     background: #00000000;
@@ -64,7 +67,7 @@ export component VntPeerLine inherits Rectangle {
             }
 
             Rectangle {
-                width: 72px;
+                width: 56px;
                 height: 28px;
                 y: (parent.height - self.height) / 2;
                 border-radius: 10px;
@@ -79,6 +82,35 @@ export component VntPeerLine inherits Rectangle {
                     font-weight: 800;
                     horizontal-alignment: center;
                     vertical-alignment: center;
+                }
+            }
+
+            Rectangle {
+                width: 68px;
+                height: 30px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: root.join-enabled ? (join-touch.has-hover ? #62e2c1 : #54617a) : #344056;
+                background: root.join-enabled
+                    ? (join-touch.pressed ? #10241f : (join-touch.has-hover ? #183429 : #101721))
+                    : #10172188;
+
+                animate background { duration: 120ms; }
+                animate border-color { duration: 120ms; }
+
+                Txt {
+                    text: I18n.tr("加入", "Join", "参加");
+                    color: root.join-enabled ? #c7fff2 : #687589;
+                    font-size: 12px;
+                    font-weight: 800;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                join-touch := TouchArea {
+                    enabled: root.join-enabled;
+                    clicked => { root.join_clicked(root.address); }
                 }
             }
         }

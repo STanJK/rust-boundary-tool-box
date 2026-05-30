@@ -526,9 +526,13 @@ mod tests {
     fn proxy_rows_include_direct_github_option() {
         let rows = initial_github_proxy_rows("", 0);
 
-        assert_eq!(rows.first().map(|row| row.url.as_str()), Some(""));
-        assert_eq!(rows.first().map(|row| row.current), Some(true));
-        assert_eq!(rows.first().map(|row| row.latency.as_str()), Some("未测速"));
+        assert_eq!(
+            rows.first().map(|row| row.url.as_str()),
+            Some(AUTO_SELECT_PROXY_URL)
+        );
+        assert_eq!(rows.get(1).map(|row| row.url.as_str()), Some(""));
+        assert_eq!(rows.get(1).map(|row| row.current), Some(true));
+        assert_eq!(rows.get(1).map(|row| row.latency.as_str()), Some("未测速"));
     }
 
     #[test]
@@ -536,7 +540,11 @@ mod tests {
         let current = "https://example.invalid/";
         let rows = initial_github_proxy_rows(current, 0);
 
-        assert_eq!(rows.first().map(|row| row.url.as_str()), Some(""));
+        assert_eq!(
+            rows.first().map(|row| row.url.as_str()),
+            Some(AUTO_SELECT_PROXY_URL)
+        );
+        assert_eq!(rows.get(1).map(|row| row.url.as_str()), Some(""));
         assert!(
             rows.iter()
                 .any(|row| row.current && row.url.as_str() == current)

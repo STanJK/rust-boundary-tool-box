@@ -33,6 +33,7 @@ export component VntPage inherits Rectangle {
     callback vnt_stop_clicked();
     callback vnt_refresh_clicked();
     callback vnt_add_server_clicked(address: string);
+    callback vnt_join_peer_clicked(address: string);
     callback vnt_settings_changed();
 
     HorizontalLayout {
@@ -449,6 +450,7 @@ export component VntPage inherits Rectangle {
                                     address: peer.address;
                                     detail: peer.detail;
                                     online: peer.online;
+                                    join_clicked(address) => { root.vnt_join_peer_clicked(address); }
                                 }
                             }
                         }

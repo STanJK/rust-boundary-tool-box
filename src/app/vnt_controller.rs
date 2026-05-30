@@ -482,6 +482,7 @@ impl AppController {
 
     /// 保存应用级偏好设置；失败只写日志，不打断用户操作。
     pub(super) fn save_app_prefs(&mut self) {
+        self.app_prefs.launch_pve_server = self.ui.get_launch_pve_server();
         self.app_prefs.vnt = self.current_vnt_prefs();
         self.app_prefs.github_proxy_prefix =
             core::normalize_github_proxy_prefix(&self.ui.get_github_proxy_text());
