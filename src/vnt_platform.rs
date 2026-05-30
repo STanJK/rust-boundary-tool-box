@@ -150,12 +150,12 @@ pub fn idle_snapshot() -> VntSnapshot {
         running: false,
         busy: false,
         status: "未连接".to_string(),
-        detail: "填写网络编号后启动联机平台".to_string(),
+        detail: "填写房间号后启动联机平台".to_string(),
         network_code: "-".to_string(),
         virtual_ip: "-".to_string(),
         server: "-".to_string(),
         nat: "-".to_string(),
-        peer_summary: "0 个节点".to_string(),
+        peer_summary: "0 个用户".to_string(),
         servers: vec![VntServer {
             name: "暂无服务器".to_string(),
             address: "启动联机后会显示 VNT 服务器".to_string(),
@@ -163,9 +163,9 @@ pub fn idle_snapshot() -> VntSnapshot {
             online: false,
         }],
         peers: vec![VntPeer {
-            name: "暂无联机节点".to_string(),
+            name: "暂无在线用户".to_string(),
             address: String::new(),
-            detail: "启动联机后会显示同网络设备".to_string(),
+            detail: "启动联机后会显示同房间用户".to_string(),
             online: false,
         }],
     }
@@ -186,10 +186,10 @@ fn validate_options(options: &VntLaunchOptions) -> Result<()> {
         bail!("请填写 VNT 服务器地址。");
     }
     if options.network_code.trim().is_empty() {
-        bail!("请填写网络编号。");
+        bail!("请填写房间号。");
     }
     if options.network_code.trim().chars().count() > 32 {
-        bail!("网络编号最多 32 个字符。");
+        bail!("房间号最多 32 个字符。");
     }
     let device_name = resolved_device_name(&options.username);
     if device_name.len() > MAX_NAME_LEN {
@@ -508,9 +508,9 @@ fn snapshot_from_api(
 
     let peers = if clients.is_empty() {
         vec![VntPeer {
-            name: "暂无联机节点".to_string(),
+            name: "暂无在线用户".to_string(),
             address: String::new(),
-            detail: "等待同网络编号设备上线".to_string(),
+            detail: "等待同房间用户上线".to_string(),
             online: false,
         }]
     } else {
@@ -600,7 +600,7 @@ fn snapshot_from_api(
             direct_count,
             peers
                 .iter()
-                .filter(|peer| peer.name != "暂无联机节点")
+                .filter(|peer| peer.name != "暂无在线用户")
                 .count()
         ),
         servers,

@@ -1,12 +1,14 @@
 //! InstallerCore 启动、进程和端口运行时操作。
 
+use std::fs::{self, OpenOptions};
 use std::net::Ipv4Addr;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::thread;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
+use encoding_rs::GBK;
 use sysinfo::System;
 
 use super::cleanup::clean_engine_ini;
@@ -366,15 +368,45 @@ impl InstallerCore {
 
     /// 启动登录服务器。
     fn launch_login_server(&self, files: &LaunchFiles) -> Result<()> {
-        self.log(format!("启动登录服务器：{}", files.node_exe.display()));
+        let log_path = self.installer_home.join("login-server.log");
+        if let Some(parent) = log_path.parent() {
+            fs::create_dir_all(parent).with_context(|| {
+                format!("创建登录服务器日志目录失败：{}", parent.display())
+            })?;
+        }
+        let stdout = OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(&log_path)
+            .with_context(|| format!("创建登录服务器日志失败：{}", log_path.display()))?;
+        let stderr = stdout
+            .try_clone()
+            .with_context(|| format!("复制登录服务器日志句柄失败：{}", log_path.display()))?;
+        self.log(format!(
+            "启动登录服务器：{}，日志={}",
+            files.node_exe.display(),
+            log_path.display()
+        ));
         let mut child = hidden_command(&files.node_exe)
             .current_dir(&files.server_dir)
             .arg("index.js")
+            .stdout(Stdio::from(stdout))
+            .stderr(Stdio::from(stderr))
+            .env_remove("NODE_OPTIONS")
+            .env_remove("NODE_PATH")
             .spawn()
             .context("启动登录服务器失败")?;
         thread::sleep(Duration::from_secs(1));
         if let Some(status) = child.try_wait().context("检查登录服务器进程状态失败")? {
-            bail!("登录服务器启动后立即退出：{status}。请重新安装后再启动。");
+            let output = read_login_server_output(&log_path);
+            let hint = login_server_exit_hint(&output);
+            bail!(
+                "登录服务器启动后立即退出：{status}。\n{}\n日志文件：{}\n{}",
+                hint,
+                log_path.display(),
+                output
+            );
         }
         Ok(())
     }
@@ -463,6 +495,52 @@ impl InstallerCore {
         }
         Ok(notes.join("\n"))
     }
+}
+
+fn read_login_server_output(log_path: &Path) -> String {
+    let text = fs::read(log_path)
+        .map(|bytes| decode_process_output(&bytes))
+        .unwrap_or_else(|error| format!("读取登录服务器日志失败：{error}"));
+    let text = text.trim();
+    if text.is_empty() {
+        "登录服务器没有输出错误日志。".to_string()
+    } else {
+        trim_process_output(text)
+    }
+}
+
+fn login_server_exit_hint(output: &str) -> &'static str {
+    let lower = output.to_ascii_lowercase();
+    if lower.contains("eaddrinuse") || output.contains("地址已在使用") {
+        "原因：登录服务器需要的本地端口被占用。请在诊断页关闭占用 6969/8000/9000 的进程，或取消“仍然启动”。"
+    } else if lower.contains("cannot find module") || lower.contains("module_not_found") {
+        "原因：登录服务器依赖或源码缺失。请重新安装社区服文件。"
+    } else if lower.contains("syntaxerror") {
+        "原因：登录服务器源码解析失败。请重新安装社区服文件，确保下载未被杀毒软件拦截。"
+    } else {
+        "原因：Node 登录服务器进程异常退出。请把下面日志发给维护者。"
+    }
+}
+
+fn decode_process_output(bytes: &[u8]) -> String {
+    if bytes.is_empty() {
+        return String::new();
+    }
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return text.to_string();
+    }
+    let (decoded, _, _) = GBK.decode(bytes);
+    decoded.into_owned()
+}
+
+fn trim_process_output(text: &str) -> String {
+    const MAX_LEN: usize = 1800;
+    if text.chars().count() <= MAX_LEN {
+        return text.to_string();
+    }
+    let mut trimmed = text.chars().take(MAX_LEN).collect::<String>();
+    trimmed.push_str("...");
+    trimmed
 }
 
 fn killed_pid_summary(pids: &[u32]) -> String {

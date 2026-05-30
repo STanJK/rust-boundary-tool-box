@@ -41,13 +41,13 @@ pub(crate) fn localized_vnt_idle_snapshot(language: i32) -> vnt_platform::VntSna
         crate::app::i18n::tr(language, "未连接", "Disconnected", "未接続").to_string();
     snapshot.detail = crate::app::i18n::tr(
         language,
-        "填写网络编号后启动联机平台",
-        "Enter a network code before starting",
-        "ネットワーク番号を入力してから起動してください",
+        "填写房间号后启动联机平台",
+        "Enter a room code before starting",
+        "ルーム番号を入力してから起動してください",
     )
     .to_string();
     snapshot.peer_summary =
-        crate::app::i18n::tr(language, "0 个节点", "0 peers", "0 ノード").to_string();
+        crate::app::i18n::tr(language, "0 个用户", "0 users", "0 ユーザー").to_string();
     if let Some(server) = snapshot.servers.first_mut() {
         server.name = crate::app::i18n::tr(
             language,
@@ -74,16 +74,16 @@ pub(crate) fn localized_vnt_idle_snapshot(language: i32) -> vnt_platform::VntSna
     if let Some(peer) = snapshot.peers.first_mut() {
         peer.name = crate::app::i18n::tr(
             language,
-            "暂无联机节点",
-            "No network peers yet",
-            "ネットワークノードはありません",
+            "暂无在线用户",
+            "No online users yet",
+            "オンラインユーザーはありません",
         )
         .to_string();
         peer.detail = crate::app::i18n::tr(
             language,
-            "启动联机后会显示同网络设备",
-            "Devices on the same network appear after starting",
-            "起動後に同じネットワークの端末が表示されます",
+            "启动联机后会显示同房间用户",
+            "Users in the same room appear after starting",
+            "起動後に同じルームのユーザーが表示されます",
         )
         .to_string();
     }

@@ -1,10 +1,10 @@
-import { ListView, ScrollView } from "std-widgets.slint";
-import { VntPeerRow, VntServerRow } from "../models.slint";
+import { ListView } from "std-widgets.slint";
+import { VntPeerRow } from "../models.slint";
 import { Action, OptionSwitch } from "../components/controls.slint";
 import { Txt } from "../components/foundation.slint";
 import { ServerDropdown, TextField } from "../components/inputs.slint";
 import { InfoBox, Panel, TitleBlock } from "../components/surfaces.slint";
-import { VntPeerLine, VntServerLine } from "../rows/vnt_rows.slint";
+import { VntPeerLine } from "../rows/vnt_rows.slint";
 import { I18n } from "../i18n.slint";
 
 // 页面 5：VNT 虚拟局域网设置和状态展示。
@@ -27,8 +27,8 @@ export component VntPage inherits Rectangle {
     in property <string> vnt_server_status_text;
     in property <string> vnt_nat_text;
     in property <string> vnt_peer_summary_text;
-    in property <[VntServerRow]> vnt_server_rows;
     in property <[VntPeerRow]> vnt_peer_rows;
+    property <bool> advanced-visible: false;
     callback vnt_start_clicked();
     callback vnt_stop_clicked();
     callback vnt_refresh_clicked();
@@ -56,7 +56,7 @@ export component VntPage inherits Rectangle {
                     title: I18n.tr("联机", "Network", "ネットワーク");
                     sub: vnt_running
                         ? I18n.tr("虚拟局域网已运行", "Virtual LAN is running", "仮想 LAN は実行中")
-                        : I18n.tr("创建或加入同一个网络编号", "Create or join the same network code", "同じネットワーク番号を作成または参加");
+                        : I18n.tr("创建或加入同一个房间号", "Create or join the same room code", "同じルーム番号を作成または参加");
                 }
 
                 InfoBox {
@@ -66,206 +66,210 @@ export component VntPage inherits Rectangle {
                     accent: vnt_running ? #9ef0b5 : (vnt_busy ? #f6c76d : #a8d8ff);
                 }
 
-                ScrollView {
-                    vertical-stretch: 1;
-                    viewport-width: self.width;
-                    viewport-height: form.height;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 126px;
+                    border-radius: 16px;
+                    border-width: 1px;
+                    border-color: #273041;
+                    background: #101721;
+                    clip: true;
 
-                    form := Rectangle {
-                        width: parent.width - 14px;
-                        height: 438px;
-                        background: #00000000;
+                    Txt {
+                        x: 18px;
+                        y: 14px;
+                        width: parent.width - 36px;
+                        height: 22px;
+                        text: I18n.tr("当前配置", "Current Profile", "現在の設定");
+                        color: #eef4fb;
+                        font-size: 14px;
+                        font-weight: 800;
+                    }
 
-                        VerticalLayout {
-                            width: parent.width;
-                            height: parent.height;
-                            spacing: 8px;
+                    Txt {
+                        x: 18px;
+                        y: 48px;
+                        width: (parent.width - 48px) / 2;
+                        height: 18px;
+                        text: I18n.tr("网络模式", "Network Mode", "ネットワーク方式");
+                        color: #95a3b8;
+                        font-size: 10px;
+                        font-weight: 700;
+                    }
 
-                            Txt {
-                                text: I18n.tr("服务器地址", "Server Address", "サーバーアドレス");
-                                color: #95a3b8;
-                                font-size: 12px;
-                                font-weight: 700;
-                            }
+                    Txt {
+                        x: 18px;
+                        y: 68px;
+                        width: (parent.width - 48px) / 2;
+                        height: 24px;
+                        text: vnt_no_tun ? I18n.tr("无网卡", "No Adapter", "アダプターなし") : I18n.tr("网卡", "Adapter", "アダプター");
+                        color: #dbeafe;
+                        font-size: 13px;
+                        font-weight: 800;
+                    }
 
-                            ServerDropdown {
-                                value <=> root.vnt_server_text;
-                                options: root.vnt_server_options;
-                                enabled: !vnt_running && !vnt_busy;
-                                selected(value) => {
-                                    root.vnt_server_text = value;
-                                    root.vnt_settings_changed();
-                                }
-                            }
+                    Txt {
+                        x: (parent.width + 12px) / 2;
+                        y: 48px;
+                        width: (parent.width - 48px) / 2;
+                        height: 18px;
+                        text: I18n.tr("连接策略", "Route Policy", "接続方式");
+                        color: #95a3b8;
+                        font-size: 10px;
+                        font-weight: 700;
+                    }
 
-                            HorizontalLayout {
-                                height: 44px;
-                                spacing: 8px;
+                    Txt {
+                        x: (parent.width + 12px) / 2;
+                        y: 68px;
+                        width: (parent.width - 48px) / 2;
+                        height: 24px;
+                        text: vnt_no_punch ? I18n.tr("服务器中转", "Relay", "リレー") : I18n.tr("P2P 直连", "P2P Direct", "P2P 直接");
+                        color: #dbeafe;
+                        font-size: 13px;
+                        font-weight: 800;
+                    }
 
-                                TextField {
-                                    horizontal-stretch: 1;
-                                    text <=> root.vnt_new_server_text;
-                                    placeholder: I18n.tr("输入自定义服务器地址", "Enter a custom server address", "カスタムサーバーアドレスを入力");
-                                    enabled: !vnt_running && !vnt_busy;
-                                    accepted => {
-                                        if root.vnt_new_server_text != "" {
-                                            root.vnt_add_server_clicked(root.vnt_new_server_text);
-                                        }
-                                    }
-                                }
+                    Txt {
+                        x: 18px;
+                        y: 96px;
+                        width: parent.width - 36px;
+                        height: 18px;
+                        text: (vnt_password == "" ? I18n.tr("未加密", "No password", "パスワードなし") : I18n.tr("已设置密码", "Password set", "パスワード設定済み"))
+                            + " / "
+                            + (vnt_compress ? I18n.tr("压缩", "Compression", "圧縮") : I18n.tr("未压缩", "No compression", "圧縮なし"))
+                            + " / "
+                            + (vnt_rtx ? I18n.tr("QUIC", "QUIC", "QUIC") : I18n.tr("普通通道", "Standard channel", "標準チャネル"));
+                        color: #8793a6;
+                        font-size: 11px;
+                        font-weight: 600;
+                        wrap: no-wrap;
+                    }
+                }
 
-                                Action {
-                                    width: 86px;
-                                    height: 44px;
-                                    label: I18n.tr("添加", "Add", "追加");
-                                    sub: "";
-                                    enabled: !vnt_running && !vnt_busy && vnt_new_server_text != "";
-                                    accent: #62e2c1;
-                                    clicked => {
-                                        if root.vnt_new_server_text != "" {
-                                            root.vnt_add_server_clicked(root.vnt_new_server_text);
-                                        }
-                                    }
-                                }
-                            }
+                form := Rectangle {
+                    horizontal-stretch: 1;
+                    height: 296px;
+                    background: #00000000;
 
-                            HorizontalLayout {
-                                height: 68px;
-                                spacing: 8px;
+                    Txt {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: 18px;
+                        text: I18n.tr("服务器地址", "Server Address", "サーバーアドレス");
+                        color: #95a3b8;
+                        font-size: 12px;
+                        font-weight: 700;
+                    }
 
-                                VerticalLayout {
-                                    horizontal-stretch: 1;
-                                    spacing: 6px;
+                    ServerDropdown {
+                        x: 0px;
+                        y: 24px;
+                        width: parent.width;
+                        value <=> root.vnt_server_text;
+                        options: root.vnt_server_options;
+                        enabled: !vnt_running && !vnt_busy;
+                        selected(value) => {
+                            root.vnt_server_text = value;
+                            root.vnt_settings_changed();
+                        }
+                    }
 
-                                    Txt {
-                                        text: I18n.tr("用户名", "Username", "ユーザー名");
-                                        color: #95a3b8;
-                                        font-size: 12px;
-                                        font-weight: 700;
-                                    }
-
-                                    TextField {
-                                        text <=> root.vnt_username;
-                                        placeholder: I18n.tr("玩家名", "Player name", "プレイヤー名");
-                                        enabled: !vnt_running && !vnt_busy;
-                                        edited(text) => {
-                                            root.vnt_username = text;
-                                            root.vnt_settings_changed();
-                                        }
-                                    }
-                                }
-
-                                VerticalLayout {
-                                    horizontal-stretch: 1;
-                                    spacing: 6px;
-
-                                    Txt {
-                                        text: I18n.tr("网络编号", "Network Code", "ネットワーク番号");
-                                        color: #95a3b8;
-                                        font-size: 12px;
-                                        font-weight: 700;
-                                    }
-
-                                    TextField {
-                                        text <=> root.vnt_network_code;
-                                        placeholder: I18n.tr("相同编号", "Same code", "同じ番号");
-                                        enabled: !vnt_running && !vnt_busy;
-                                        edited(text) => {
-                                            root.vnt_network_code = text;
-                                            root.vnt_settings_changed();
-                                        }
-                                    }
-                                }
-                            }
-
-                            Txt {
-                                text: I18n.tr("加密密码", "Encryption Password", "暗号化パスワード");
-                                color: #95a3b8;
-                                font-size: 12px;
-                                font-weight: 700;
-                            }
-
-                            TextField {
-                                text <=> root.vnt_password;
-                                placeholder: I18n.tr("可选", "Optional", "任意");
-                                enabled: !vnt_running && !vnt_busy;
-                                input-type: InputType.password;
-                                edited(text) => {
-                                    root.vnt_password = text;
-                                    root.vnt_settings_changed();
-                                }
-                            }
-
-                            VerticalLayout {
-                                height: 150px;
-                                spacing: 6px;
-
-                                OptionSwitch {
-                                    enabled: !vnt_running && !vnt_busy;
-                                    checked: vnt_no_tun;
-                                    on-label: I18n.tr("无网卡模式", "No Adapter", "アダプターなし");
-                                    off-label: I18n.tr("网卡模式", "Adapter Mode", "アダプターモード");
-                                    sub: vnt_no_tun
-                                        ? I18n.tr("不创建虚拟网卡，自动放行联机端口", "No virtual adapter; allow network ports on start", "仮想アダプターなし、起動時に通信ポートを許可")
-                                        : I18n.tr("创建虚拟网卡，按局域网方式联机", "Create a virtual adapter for LAN networking", "仮想アダプターで LAN 接続");
-                                    toggled(value) => {
-                                        root.vnt_no_tun = value;
-                                        root.vnt_settings_changed();
-                                    }
-                                }
-
-                                OptionSwitch {
-                                    enabled: !vnt_running && !vnt_busy;
-                                    checked: vnt_no_punch;
-                                    on-label: I18n.tr("中转连接", "Relay", "リレー接続");
-                                    off-label: I18n.tr("P2P 直连", "P2P Direct", "P2P 直接");
-                                    sub: vnt_no_punch
-                                        ? I18n.tr("关闭打洞，使用服务器中转", "Disable punching and relay through the server", "パンチングを無効化しサーバー経由")
-                                        : I18n.tr("优先直连，失败时自动回落", "Prefer direct, fall back automatically", "直接接続を優先し自動フォールバック");
-                                    toggled(value) => {
-                                        root.vnt_no_punch = value;
-                                        root.vnt_settings_changed();
-                                    }
-                                }
-
-                                HorizontalLayout {
-                                    height: 48px;
-                                    spacing: 6px;
-
-                                    OptionSwitch {
-                                        horizontal-stretch: 1;
-                                        enabled: !vnt_running && !vnt_busy;
-                                        checked: vnt_compress;
-                                        on-label: I18n.tr("压缩传输", "Compression", "圧縮転送");
-                                        off-label: I18n.tr("压缩传输", "Compression", "圧縮転送");
-                                        sub: vnt_compress
-                                            ? I18n.tr("已开启", "Enabled", "有効")
-                                            : I18n.tr("弱网可开启", "Useful on weak networks", "不安定な回線で有効");
-                                        toggled(value) => {
-                                            root.vnt_compress = value;
-                                            root.vnt_settings_changed();
-                                        }
-                                    }
-
-                                    OptionSwitch {
-                                        horizontal-stretch: 1;
-                                        enabled: !vnt_running && !vnt_busy;
-                                        checked: vnt_rtx;
-                                        on-label: I18n.tr("QUIC 通道", "QUIC Channel", "QUIC チャネル");
-                                        off-label: I18n.tr("QUIC 通道", "QUIC Channel", "QUIC チャネル");
-                                        sub: vnt_rtx
-                                            ? I18n.tr("已开启", "Enabled", "有効")
-                                            : I18n.tr("高丢包可开", "Use on high packet loss", "パケットロスが多い時に使用");
-                                        toggled(value) => {
-                                            root.vnt_rtx = value;
-                                            root.vnt_settings_changed();
-                                        }
-                                    }
-                                }
+                    TextField {
+                        x: 0px;
+                        y: 82px;
+                        width: parent.width - 96px;
+                        text <=> root.vnt_new_server_text;
+                        placeholder: I18n.tr("输入自定义服务器地址", "Enter a custom server address", "カスタムサーバーアドレスを入力");
+                        enabled: !vnt_running && !vnt_busy;
+                        accepted => {
+                            if root.vnt_new_server_text != "" {
+                                root.vnt_add_server_clicked(root.vnt_new_server_text);
                             }
                         }
                     }
+
+                    Action {
+                        x: parent.width - 86px;
+                        y: 82px;
+                        width: 86px;
+                        height: 46px;
+                        label: I18n.tr("添加", "Add", "追加");
+                        sub: "";
+                        enabled: !vnt_running && !vnt_busy && vnt_new_server_text != "";
+                        accent: #62e2c1;
+                        clicked => {
+                            if root.vnt_new_server_text != "" {
+                                root.vnt_add_server_clicked(root.vnt_new_server_text);
+                            }
+                        }
+                    }
+
+                    Txt {
+                        x: 0px;
+                        y: 144px;
+                        width: (parent.width - 12px) / 2;
+                        height: 18px;
+                        text: I18n.tr("用户名", "Username", "ユーザー名");
+                        color: #95a3b8;
+                        font-size: 12px;
+                        font-weight: 700;
+                    }
+
+                    Txt {
+                        x: (parent.width + 12px) / 2;
+                        y: 144px;
+                        width: (parent.width - 12px) / 2;
+                        height: 18px;
+                        text: I18n.tr("房间号", "Room Code", "ルーム番号");
+                        color: #95a3b8;
+                        font-size: 12px;
+                        font-weight: 700;
+                    }
+
+                    TextField {
+                        x: 0px;
+                        y: 168px;
+                        width: (parent.width - 12px) / 2;
+                        text <=> root.vnt_username;
+                        placeholder: I18n.tr("玩家名", "Player name", "プレイヤー名");
+                        enabled: !vnt_running && !vnt_busy;
+                        edited(text) => {
+                            root.vnt_username = text;
+                            root.vnt_settings_changed();
+                        }
+                    }
+
+                    TextField {
+                        x: (parent.width + 12px) / 2;
+                        y: 168px;
+                        width: (parent.width - 12px) / 2;
+                        text <=> root.vnt_network_code;
+                        placeholder: I18n.tr("相同编号", "Same code", "同じ番号");
+                        enabled: !vnt_running && !vnt_busy;
+                        edited(text) => {
+                            root.vnt_network_code = text;
+                            root.vnt_settings_changed();
+                        }
+                    }
+
+                    Action {
+                        x: 0px;
+                        y: 232px;
+                        width: parent.width;
+                        height: 54px;
+                        label: I18n.tr("高级设置", "Advanced Settings", "詳細設定");
+                        sub: (vnt_no_tun ? I18n.tr("无网卡", "No adapter", "アダプターなし") : I18n.tr("网卡", "Adapter", "アダプター"))
+                            + " / "
+                            + (vnt_no_punch ? I18n.tr("中转", "Relay", "リレー") : I18n.tr("P2P", "P2P", "P2P"));
+                        enabled: true;
+                        accent: #f6c76d;
+                        clicked => { root.advanced-visible = true; }
+                    }
                 }
+
+                Rectangle { vertical-stretch: 1; background: #00000000; }
 
                 HorizontalLayout {
                     height: 58px;
@@ -347,7 +351,7 @@ export component VntPage inherits Rectangle {
                     InfoBox {
                         horizontal-stretch: 1;
                         box-height: 72px;
-                        label: I18n.tr("网络", "NETWORK", "ネットワーク");
+                        label: I18n.tr("房间", "ROOM", "ルーム");
                         value: vnt_network_code == "" ? "-" : vnt_network_code;
                         accent: #d7c4ff;
                     }
@@ -366,51 +370,6 @@ export component VntPage inherits Rectangle {
                     spacing: 10px;
 
                     Panel {
-                        height: 150px;
-                        fill: #0f131a;
-                        radius: 16px;
-
-                        VerticalLayout {
-                            padding: 12px;
-                            spacing: 6px;
-
-                            HorizontalLayout {
-                                height: 34px;
-                                spacing: 12px;
-
-                                Txt {
-                                    text: I18n.tr("VNT 服务器", "VNT Servers", "VNT サーバー");
-                                    color: #eef4fb;
-                                    font-size: 18px;
-                                    font-weight: 800;
-                                    horizontal-stretch: 1;
-                                    vertical-alignment: center;
-                                }
-
-                                Txt {
-                                    text: vnt_server_status_text;
-                                    color: #95a3b8;
-                                    font-size: 12px;
-                                    font-weight: 700;
-                                    vertical-alignment: center;
-                                }
-                            }
-
-                            ListView {
-                                horizontal-stretch: 1;
-                                vertical-stretch: 1;
-
-                                for server in vnt_server_rows: VntServerLine {
-                                    name: server.name;
-                                    address: server.address;
-                                    detail: server.detail;
-                                    online: server.online;
-                                }
-                            }
-                        }
-                    }
-
-                    Panel {
                         vertical-stretch: 1;
                         fill: #0f131a;
                         radius: 16px;
@@ -424,7 +383,7 @@ export component VntPage inherits Rectangle {
                                 spacing: 12px;
 
                                 Txt {
-                                    text: I18n.tr("联机节点", "Network Peers", "ネットワークノード");
+                                    text: I18n.tr("在线用户", "Online Users", "オンラインユーザー");
                                     color: #eef4fb;
                                     font-size: 18px;
                                     font-weight: 800;
@@ -441,7 +400,54 @@ export component VntPage inherits Rectangle {
                                 }
                             }
 
-                            ListView {
+                            if !vnt_running : Rectangle {
+                                horizontal-stretch: 1;
+                                vertical-stretch: 1;
+
+                                Rectangle {
+                                    width: min(520px, parent.width - 48px);
+                                    height: 118px;
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 18px;
+                                    border-width: 1px;
+                                    border-color: #273041;
+                                    background: #101721;
+
+                                    Rectangle {
+                                        x: 18px;
+                                        y: 24px;
+                                        width: 6px;
+                                        height: parent.height - 48px;
+                                        border-radius: 3px;
+                                        background: #54617a;
+                                    }
+
+                                    Txt {
+                                        x: 40px;
+                                        y: 28px;
+                                        width: parent.width - 80px;
+                                        height: 28px;
+                                        text: I18n.tr("暂无在线用户", "No Online Users", "オンラインユーザーなし");
+                                        color: #eef4fb;
+                                        font-size: 16px;
+                                        font-weight: 800;
+                                    }
+
+                                    Txt {
+                                        x: 40px;
+                                        y: 62px;
+                                        width: parent.width - 80px;
+                                        height: 26px;
+                                        text: I18n.tr("启动联机后会显示同房间用户", "Users in the same room appear after startup", "開始後に同じルームのユーザーを表示");
+                                        color: #95a3b8;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                    }
+                                }
+                            }
+
+                            if vnt_running : ListView {
                                 horizontal-stretch: 1;
                                 vertical-stretch: 1;
 
@@ -456,6 +462,138 @@ export component VntPage inherits Rectangle {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if advanced-visible : Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: #05070bd9;
+
+        dialog := Panel {
+            property <length> max-panel-width: root.width > 56px ? root.width - 56px : root.width;
+            property <length> max-panel-height: root.height > 56px ? root.height - 56px : root.height;
+            property <length> content-x: 32px;
+            property <length> content-w: self.width > content-x * 2 ? self.width - content-x * 2 : self.width;
+
+            width: min(620px, max-panel-width);
+            height: min(442px, max-panel-height);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            radius: 22px;
+
+            TitleBlock {
+                x: dialog.content-x;
+                y: 30px;
+                width: dialog.content-w;
+                title: I18n.tr("高级设置", "Advanced Settings", "詳細設定");
+                sub: vnt_running || vnt_busy
+                    ? I18n.tr("联机运行中不可修改", "Locked while networking is running", "接続中は変更不可")
+                    : I18n.tr("联机启动前生效", "Applied before network start", "開始前に適用");
+            }
+
+            Txt {
+                x: dialog.content-x;
+                y: 92px;
+                width: dialog.content-w;
+                height: 18px;
+                text: I18n.tr("加密密码", "Encryption Password", "暗号化パスワード");
+                color: #95a3b8;
+                font-size: 12px;
+                font-weight: 700;
+            }
+
+            TextField {
+                x: dialog.content-x;
+                y: 116px;
+                width: dialog.content-w;
+                text <=> root.vnt_password;
+                placeholder: I18n.tr("可选", "Optional", "任意");
+                enabled: !vnt_running && !vnt_busy;
+                input-type: InputType.password;
+                edited(text) => {
+                    root.vnt_password = text;
+                    root.vnt_settings_changed();
+                }
+            }
+
+            OptionSwitch {
+                x: dialog.content-x;
+                y: 176px;
+                width: dialog.content-w;
+                enabled: !vnt_running && !vnt_busy;
+                checked: vnt_no_tun;
+                on-label: I18n.tr("无网卡模式", "No Adapter", "アダプターなし");
+                off-label: I18n.tr("网卡模式", "Adapter Mode", "アダプターモード");
+                sub: vnt_no_tun
+                    ? I18n.tr("不创建虚拟网卡，自动放行联机端口", "No virtual adapter; allow network ports on start", "仮想アダプターなし、起動時に通信ポートを許可")
+                    : I18n.tr("创建虚拟网卡，按局域网方式联机", "Create a virtual adapter for LAN networking", "仮想アダプターで LAN 接続");
+                toggled(value) => {
+                    root.vnt_no_tun = value;
+                    root.vnt_settings_changed();
+                }
+            }
+
+            OptionSwitch {
+                x: dialog.content-x;
+                y: 236px;
+                width: dialog.content-w;
+                enabled: !vnt_running && !vnt_busy;
+                checked: vnt_no_punch;
+                on-label: I18n.tr("中转连接", "Relay", "リレー接続");
+                off-label: I18n.tr("P2P 直连", "P2P Direct", "P2P 直接");
+                sub: vnt_no_punch
+                    ? I18n.tr("关闭打洞，使用服务器中转", "Disable punching and relay through the server", "パンチングを無効化しサーバー経由")
+                    : I18n.tr("优先直连，失败时自动回落", "Prefer direct, fall back automatically", "直接接続を優先し自動フォールバック");
+                toggled(value) => {
+                    root.vnt_no_punch = value;
+                    root.vnt_settings_changed();
+                }
+            }
+
+            OptionSwitch {
+                x: dialog.content-x;
+                y: 296px;
+                width: (dialog.content-w - 10px) / 2;
+                enabled: !vnt_running && !vnt_busy;
+                checked: vnt_compress;
+                on-label: I18n.tr("压缩传输", "Compression", "圧縮転送");
+                off-label: I18n.tr("压缩传输", "Compression", "圧縮転送");
+                sub: vnt_compress
+                    ? I18n.tr("已开启", "Enabled", "有効")
+                    : I18n.tr("弱网可开启", "Useful on weak networks", "不安定な回線で有効");
+                toggled(value) => {
+                    root.vnt_compress = value;
+                    root.vnt_settings_changed();
+                }
+            }
+
+            OptionSwitch {
+                x: dialog.content-x + (dialog.content-w + 10px) / 2;
+                y: 296px;
+                width: (dialog.content-w - 10px) / 2;
+                enabled: !vnt_running && !vnt_busy;
+                checked: vnt_rtx;
+                on-label: I18n.tr("QUIC 通道", "QUIC Channel", "QUIC チャネル");
+                off-label: I18n.tr("QUIC 通道", "QUIC Channel", "QUIC チャネル");
+                sub: vnt_rtx
+                    ? I18n.tr("已开启", "Enabled", "有効")
+                    : I18n.tr("高丢包可开", "Use on high packet loss", "パケットロスが多い時に使用");
+                toggled(value) => {
+                    root.vnt_rtx = value;
+                    root.vnt_settings_changed();
+                }
+            }
+
+            Action {
+                x: dialog.width - dialog.content-x - 132px;
+                y: dialog.height - 72px;
+                width: 132px;
+                label: I18n.tr("完成", "Done", "完了");
+                sub: "";
+                accent: #62e2c1;
+                clicked => { root.advanced-visible = false; }
             }
         }
     }

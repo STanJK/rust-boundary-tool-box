@@ -177,9 +177,9 @@ export component TutorialOverlay inherits Rectangle {
     property <length> proxy-auto-w: proxy-dialog-width - 72px;
 
     property <length> vnt-field-x: 36px;
-    property <length> vnt-server-y: 246px;
-    property <length> vnt-network-y: 372px;
-    property <length> vnt-p2p-y: 554px;
+    property <length> vnt-server-y: 236px;
+    property <length> vnt-network-y: 380px;
+    property <length> vnt-advanced-y: 444px;
     property <length> vnt-field-w: 354px;
 
     property <bool> primary-hole: step == 1 || step == 2 || step == 3 || step == 4 || step == 5 || step == 7;
@@ -314,9 +314,9 @@ export component TutorialOverlay inherits Rectangle {
 
     if step == 8 : SpotlightRing {
         x: vnt-field-x - dim-pad;
-        y: vnt-p2p-y - dim-pad;
+        y: vnt-advanced-y - dim-pad;
         width: vnt-field-w + dim-pad * 2;
-        height: 48px + dim-pad * 2;
+        height: 54px + dim-pad * 2;
         radius: 18px;
         accent: #f6c76d;
     }
@@ -404,14 +404,14 @@ export component TutorialOverlay inherits Rectangle {
     if step == 8 : TutorialTag {
         x: vnt-field-x + vnt-field-w + 30px;
         y: vnt-network-y - 8px;
-        text: "此处设置编号，只有相同编号才能看到对应的联机节点";
+        text: "此处设置房间号，只有相同房间号才能看到对应的在线用户";
         accent: #d7c4ff;
     }
 
     if step == 8 : TutorialTag {
         x: vnt-field-x + vnt-field-w + 30px;
-        y: vnt-p2p-y - 8px;
-        text: "网络环境不好可以打开此选项使用服务器中继联机";
+        y: vnt-advanced-y - 8px;
+        text: "网络模式、P2P/中转、加密、压缩和 QUIC 都在这里设置";
         accent: #f6c76d;
     }
 

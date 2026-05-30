@@ -303,14 +303,14 @@ impl AppController {
         });
     }
 
-    /// 从联机节点列表加入指定虚拟 IP 的 PVE 房主。
+    /// 从在线用户列表加入指定虚拟 IP 的 PVE 房主。
     pub(super) fn start_join_vnt_peer(&mut self, address: String) {
         let title = self.tr("加入联机", "Join Network", "ネットワーク参加");
         if !self.ui.get_vnt_running() {
             self.show_error_dialog(
                 title,
                 self.tr(
-                    "请先启动联机平台，再从联机节点列表加入。",
+                    "请先启动联机平台，再从在线用户列表加入。",
                     "Start the network platform before joining from the peer list.",
                     "ノード一覧から参加する前にネットワークを開始してください。",
                 ),
@@ -320,7 +320,7 @@ impl AppController {
         let peer_ip = match address.trim().parse::<Ipv4Addr>() {
             Ok(ip) => ip,
             Err(_) => {
-                self.show_error_dialog(title, &format!("联机节点地址无效：{address}"));
+                self.show_error_dialog(title, &format!("在线用户地址无效：{address}"));
                 return;
             }
         };
