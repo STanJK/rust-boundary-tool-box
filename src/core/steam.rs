@@ -19,10 +19,10 @@ struct SteamProcess {
 }
 
 impl InstallerCore {
-    /// 启动游戏前确认 Steam 已经在后台运行，并且没有处于离线模式。
+    /// 启动游戏前确认 Steam 已经在后台运行。
     ///
-    /// Steam 没有运行或配置要求离线模式时会尝试拉起 Steam，然后中断本次启动；
-    /// 用户需要等 Steam 登录在线后再次点击启动，避免游戏被无 Steam 会话拉起。
+    /// Steam 没有运行时会尝试拉起 Steam，然后中断本次启动；
+    /// 离线配置只记录日志，避免旧账号或缓存配置导致 Steam 已在线时被误判。
     pub fn ensure_steam_ready_for_launch(&self) -> Result<()> {
         let processes = collect_steam_processes();
         let roots = steam_roots(&processes);
@@ -34,11 +34,9 @@ impl InstallerCore {
         }
 
         if let Some(report) = offline_config_report(&roots) {
-            self.start_steam_or_report(steam_exe.as_deref(), "Steam 当前处于离线模式")?;
-            bail!(
-                "Steam 当前疑似处于离线模式，已尝试拉起 Steam。\n{}\n请在 Steam 中切换到在线状态后再启动游戏。",
-                report
-            );
+            self.log(format!(
+                "Steam 配置中存在离线标记，但不阻止启动：{report}"
+            ));
         }
 
         let pids = processes
@@ -47,7 +45,7 @@ impl InstallerCore {
             .collect::<Vec<_>>()
             .join(", ");
         self.log(format!(
-            "Steam 状态检查通过：steam.exe 正在运行，未检测到离线模式，PID {pids}。"
+            "Steam 状态检查通过：steam.exe 正在运行，PID {pids}。"
         ));
         Ok(())
     }
