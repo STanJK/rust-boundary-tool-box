@@ -246,7 +246,7 @@ export component VntPage inherits Rectangle {
                         y: 168px;
                         width: (parent.width - 12px) / 2;
                         text <=> root.vnt_network_code;
-                        placeholder: I18n.tr("相同编号", "Same code", "同じ番号");
+                        placeholder: I18n.tr("房间号", "Room code", "ルーム番号");
                         enabled: !vnt_running && !vnt_busy;
                         edited(text) => {
                             root.vnt_network_code = text;

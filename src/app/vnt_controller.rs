@@ -226,6 +226,9 @@ impl AppController {
                 snapshot.detail = reason.clone();
                 self.apply_vnt_snapshot(snapshot);
                 self.append_log(&format!("[{}] VNT 已停止：{}", core::now_text(), reason));
+                if should_show_vnt_stop_error(&reason) {
+                    self.show_error_dialog(self.tr("联机", "Network", "ネットワーク"), &reason);
+                }
             }
         }
     }
@@ -500,4 +503,9 @@ impl AppController {
             ));
         }
     }
+}
+
+fn should_show_vnt_stop_error(reason: &str) -> bool {
+    let reason = reason.trim();
+    !reason.is_empty() && reason != "联机核心已停止" && reason != "已取消启动"
 }

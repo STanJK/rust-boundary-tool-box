@@ -506,7 +506,7 @@ fn snapshot_from_api(
     let nat_info = api.nat_info();
     let local_ip = network.map(|network| network.ip);
 
-    let peers = if clients.is_empty() {
+    let mut peers = if clients.is_empty() {
         vec![VntPeer {
             name: "暂无在线用户".to_string(),
             address: String::new(),
@@ -551,6 +551,7 @@ fn snapshot_from_api(
             })
             .collect()
     };
+    peers.sort_by_key(vnt_peer_sort_key);
 
     VntSnapshot {
         running: status != "未连接",
@@ -606,6 +607,17 @@ fn snapshot_from_api(
         servers,
         peers,
     }
+}
+
+fn vnt_peer_sort_key(peer: &VntPeer) -> (u8, String, String) {
+    let group = if peer.address.is_empty() {
+        2
+    } else if peer.online {
+        0
+    } else {
+        1
+    };
+    (group, peer.name.to_lowercase(), peer.address.clone())
 }
 
 /// 在 VNT 核心尚未创建 API 时，从用户输入生成服务器占位行。

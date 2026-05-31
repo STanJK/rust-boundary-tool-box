@@ -176,11 +176,13 @@ export component TutorialOverlay inherits Rectangle {
     property <length> proxy-auto-y: proxy-dialog-y + 100px;
     property <length> proxy-auto-w: proxy-dialog-width - 72px;
 
-    property <length> vnt-field-x: 36px;
-    property <length> vnt-server-y: 236px;
-    property <length> vnt-network-y: 380px;
-    property <length> vnt-advanced-y: 444px;
-    property <length> vnt-field-w: 354px;
+    property <length> vnt-form-x: 36px;
+    property <length> vnt-form-w: 354px;
+    property <length> vnt-server-y: 366px;
+    property <length> vnt-room-x: vnt-form-x + (vnt-form-w + 12px) / 2;
+    property <length> vnt-room-y: 510px;
+    property <length> vnt-room-w: (vnt-form-w - 12px) / 2;
+    property <length> vnt-advanced-y: 574px;
 
     property <bool> primary-hole: step == 1 || step == 2 || step == 3 || step == 4 || step == 5 || step == 7;
     property <bool> launch-hole: step == 6;
@@ -295,27 +297,27 @@ export component TutorialOverlay inherits Rectangle {
     }
 
     if step == 8 : SpotlightRing {
-        x: vnt-field-x - dim-pad;
+        x: vnt-form-x - dim-pad;
         y: vnt-server-y - dim-pad;
-        width: vnt-field-w + dim-pad * 2;
+        width: vnt-form-w + dim-pad * 2;
         height: 46px + dim-pad * 2;
         radius: 18px;
         accent: #62e2c1;
     }
 
     if step == 8 : SpotlightRing {
-        x: vnt-field-x - dim-pad;
-        y: vnt-network-y - dim-pad;
-        width: vnt-field-w + dim-pad * 2;
+        x: vnt-room-x - dim-pad;
+        y: vnt-room-y - dim-pad;
+        width: vnt-room-w + dim-pad * 2;
         height: 46px + dim-pad * 2;
         radius: 18px;
         accent: #d7c4ff;
     }
 
     if step == 8 : SpotlightRing {
-        x: vnt-field-x - dim-pad;
+        x: vnt-form-x - dim-pad;
         y: vnt-advanced-y - dim-pad;
-        width: vnt-field-w + dim-pad * 2;
+        width: vnt-form-w + dim-pad * 2;
         height: 54px + dim-pad * 2;
         radius: 18px;
         accent: #f6c76d;
@@ -395,21 +397,21 @@ export component TutorialOverlay inherits Rectangle {
     }
 
     if step == 8 : TutorialTag {
-        x: vnt-field-x + vnt-field-w + 30px;
+        x: vnt-form-x + vnt-form-w + 30px;
         y: vnt-server-y - 8px;
         text: "点此选择联机服务器";
         accent: #62e2c1;
     }
 
     if step == 8 : TutorialTag {
-        x: vnt-field-x + vnt-field-w + 30px;
-        y: vnt-network-y - 8px;
+        x: vnt-room-x + vnt-room-w + 30px;
+        y: vnt-room-y - 8px;
         text: "此处设置房间号，只有相同房间号才能看到对应的在线用户";
         accent: #d7c4ff;
     }
 
     if step == 8 : TutorialTag {
-        x: vnt-field-x + vnt-field-w + 30px;
+        x: vnt-form-x + vnt-form-w + 30px;
         y: vnt-advanced-y - 8px;
         text: "网络模式、P2P/中转、加密、压缩和 QUIC 都在这里设置";
         accent: #f6c76d;
