@@ -1,7 +1,6 @@
 import { Txt } from "components/foundation.slint";
 import { I18n } from "i18n.slint";
 
-// 底部悬浮 Tab 项，保持轻量、紧凑，避免遮挡主内容。
 component FloatingTabItem inherits Rectangle {
     in property <string> icon;
     in property <string> label;
@@ -68,7 +67,7 @@ export component ShellHeader inherits Rectangle {
     in property <bool> busy: false;
     in property <bool> network-enabled: true;
     in property <bool> force-expanded: false;
-    property <bool> effective-expanded: force-expanded || hover-zone.has-hover || bar-touch.has-hover || launch-tab.hovering || path-tab.hovering || diag-tab.hovering || network-tab.hovering || servers-tab.hovering || settings-tab.hovering;
+    property <bool> effective-expanded: force-expanded || hover-zone.has-hover || bar-touch.has-hover || launch-tab.hovering || diag-tab.hovering || network-tab.hovering || servers-tab.hovering || settings-tab.hovering;
 
     background: #00000000;
     clip: false;
@@ -79,9 +78,9 @@ export component ShellHeader inherits Rectangle {
     }
 
     shadow := Rectangle {
-        width: parent.width - 14px;
+        width: 452px;
         height: 54px;
-        x: 7px;
+        x: (parent.width - self.width) / 2;
         y: bar.y + 9px;
         border-radius: 30px;
         background: #0000004a;
@@ -92,8 +91,9 @@ export component ShellHeader inherits Rectangle {
     }
 
     bar := Rectangle {
-        width: parent.width;
+        width: 460px;
         height: 64px;
+        x: (parent.width - self.width) / 2;
         y: root.effective-expanded ? 22px : parent.height + 4px;
         border-radius: 31px;
         border-width: 1px;
@@ -135,9 +135,9 @@ export component ShellHeader inherits Rectangle {
                     }
                 }
 
-                path-tab := FloatingTabItem {
-                    icon: "⌂";
-                    label: I18n.tr("目录", "Path", "パス");
+                diag-tab := FloatingTabItem {
+                    icon: "!";
+                    label: I18n.tr("诊断", "Dashboard", "診断");
                     selected: page == 1;
                     enabled: root.effective-expanded && !busy;
                     clicked => {
@@ -145,9 +145,9 @@ export component ShellHeader inherits Rectangle {
                     }
                 }
 
-                diag-tab := FloatingTabItem {
-                    icon: "!";
-                    label: I18n.tr("诊断", "Diag", "診断");
+                servers-tab := FloatingTabItem {
+                    icon: "≡";
+                    label: I18n.tr("服务器", "Servers", "サーバー");
                     selected: page == 2;
                     enabled: root.effective-expanded && !busy;
                     clicked => {
@@ -157,31 +157,21 @@ export component ShellHeader inherits Rectangle {
 
                 network-tab := FloatingTabItem {
                     icon: "◇";
-                    label: I18n.tr("联机", "Network", "ネット");
-                    selected: page == 5;
+                    label: I18n.tr("P2P", "P2P", "P2P");
+                    selected: page == 3;
                     enabled: root.effective-expanded && !busy && root.network-enabled;
                     clicked => {
-                        root.page = 5;
-                    }
-                }
-
-                servers-tab := FloatingTabItem {
-                    icon: "≡";
-                    label: I18n.tr("服务器", "Servers", "サーバー");
-                    selected: page == 4;
-                    enabled: root.effective-expanded && !busy;
-                    clicked => {
-                        root.page = 4;
+                        root.page = 3;
                     }
                 }
 
                 settings-tab := FloatingTabItem {
                     icon: "⚙";
                     label: I18n.tr("设置", "Settings", "設定");
-                    selected: page == 3;
+                    selected: page == 4;
                     enabled: root.effective-expanded && !busy;
                     clicked => {
-                        root.page = 3;
+                        root.page = 4;
                     }
                 }
             }

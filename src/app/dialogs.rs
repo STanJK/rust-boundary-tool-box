@@ -199,8 +199,6 @@ impl AppController {
         match self.core.normalize_selected_path(Path::new(raw.trim())) {
             Ok(path) => {
                 self.hide_app_dialog();
-                self.mode = PathMode::Manual;
-                self.ui.set_auto_mode(false);
                 self.ui.set_manual_path(path.display().to_string().into());
                 self.ui.set_detected_text(
                     self.tr(

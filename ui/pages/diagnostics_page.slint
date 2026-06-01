@@ -1,25 +1,22 @@
-import { ListView, ScrollView } from "std-widgets.slint";
+import { ListView } from "std-widgets.slint";
 import { PortRow } from "../models.slint";
 import { Action } from "../components/controls.slint";
-import { Txt } from "../components/foundation.slint";
-import { InfoBox, Panel, TitleBlock } from "../components/surfaces.slint";
+import { DetailRow, Panel, TitleBlock } from "../components/surfaces.slint";
 import { PortLine } from "../rows/diagnostics_rows.slint";
 import { I18n } from "../i18n.slint";
 
-// 页面 2：进程/端口诊断和会话日志。
 export component DiagnosticsPage inherits Rectangle {
     in property <bool> has_target;
     in property <bool> busy;
-    in property <bool> show_logs;
+    in property <string> status_text;
+    in property <string> target_text;
     in property <string> process_status_text;
     in property <string> system_status_text;
     in property <bool> system_status_warning;
-    in property <string> log_text;
     in property <[PortRow]> port_rows;
     callback detect_processes_clicked();
     callback stop_processes_clicked();
     callback stop_port_process_clicked(protocol: string, port: int, pid: int);
-    callback toggle_logs_clicked();
     HorizontalLayout {
         width: parent.width;
         height: parent.height;
@@ -35,22 +32,24 @@ export component DiagnosticsPage inherits Rectangle {
                 spacing: 16px;
 
                 TitleBlock {
-                    title: I18n.tr("进程", "Processes", "プロセス");
-                    sub: I18n.tr("检测或关闭可能占用端口的进程", "Detect or stop processes that may occupy ports", "ポートを占有する可能性のあるプロセスを確認または停止");
+                    title: I18n.tr("诊断", "Diagnostics", "診断");
+                    sub: I18n.tr("端口占用与进程控制", "Ports and process control", "ポート占有とプロセス制御");
                 }
 
-                InfoBox {
-                    box-height: 120px;
-                    label: I18n.tr("进程", "PROCESS", "プロセス");
-                    value: process_status_text;
-                    accent: #d7c4ff;
-                }
+                ListView {
+                    height: 330px;
 
-                InfoBox {
-                    box-height: 166px;
-                    label: I18n.tr("系统", "SYSTEM", "システム");
-                    value: system_status_text;
-                    accent: system_status_warning ? #ffb4ab : #9ef0b5;
+                    for port_row[index] in port_rows: PortLine {
+                        label: port_row.label;
+                        detail: port_row.detail;
+                        pid: port_row.pid;
+                        busy: root.busy;
+                        occupied: port_row.occupied;
+                        expected: port_row.expected;
+                        close_clicked => {
+                            root.stop_port_process_clicked(port_row.protocol, port_row.port, port_row.pid);
+                        }
+                    }
                 }
 
                 Action {
@@ -69,10 +68,7 @@ export component DiagnosticsPage inherits Rectangle {
                     clicked => { root.stop_processes_clicked(); }
                 }
 
-                Rectangle {
-                    vertical-stretch: 1;
-                    background: #00000000;
-                }
+                Rectangle { vertical-stretch: 1; background: #00000000; }
             }
         }
 
@@ -82,61 +78,37 @@ export component DiagnosticsPage inherits Rectangle {
             radius: 26px;
 
             VerticalLayout {
-                padding: 18px;
-                spacing: 8px;
+                padding: 24px;
+                spacing: 16px;
 
-                HorizontalLayout {
-                    height: 54px;
-                    spacing: 12px;
-
-                    TitleBlock {
-                        horizontal-stretch: 1;
-                        title: show_logs ? I18n.tr("日志", "Logs", "ログ") : I18n.tr("端口", "Ports", "ポート");
-                        sub: show_logs
-                            ? I18n.tr("运行日志输出", "Runtime log output", "実行ログ出力")
-                            : I18n.tr("社区服端口占用状态", "Community server port occupancy", "コミュニティサーバーポートの占有状態");
-                    }
-
-                    Action {
-                        width: 140px;
-                        label: show_logs ? I18n.tr("看端口", "Show Ports", "ポート表示") : I18n.tr("看日志", "Show Logs", "ログ表示");
-                        sub: "";
-                        enabled: !busy;
-                        accent: #d7c4ff;
-                        clicked => { root.toggle_logs_clicked(); }
-                    }
+                TitleBlock {
+                    title: I18n.tr("详细状态", "Detailed Status", "詳細状態");
+                    sub: I18n.tr("当前目标、进程与系统状态", "Target, process, and system status", "対象、プロセス、システム状態");
                 }
 
-                if !show_logs : ListView {
-                    vertical-stretch: 1;
-
-                    for port_row[index] in port_rows: PortLine {
-                        label: port_row.label;
-                        detail: port_row.detail;
-                        pid: port_row.pid;
-                        busy: root.busy;
-                        occupied: port_row.occupied;
-                        expected: port_row.expected;
-                        close_clicked => {
-                            root.stop_port_process_clicked(port_row.protocol, port_row.port, port_row.pid);
-                        }
-                    }
+                DetailRow {
+                    label: I18n.tr("操作状态", "Action Status", "操作状態");
+                    value: status_text;
+                    accent: busy ? #ffb4ab : #9ef0b5;
                 }
 
-                if show_logs : ScrollView {
-                    vertical-stretch: 1;
+                DetailRow {
+                    label: I18n.tr("目标目录", "Target Path", "対象パス");
+                    value: has_target ? target_text : I18n.tr("未锁定游戏根目录", "Game root is not locked", "ゲームルート未設定");
+                    accent: has_target ? #9ef0b5 : #f6c76d;
+                }
 
-                    Txt {
-                        x: 14px;
-                        y: 14px;
-                        width: parent.width - 28px;
-                        text: log_text;
-                        color: #dbeafe;
-                        font-family: "Maple Mono CN";
-                        font-size: 13px;
-                        font-weight: 500;
-                        wrap: char-wrap;
-                    }
+                DetailRow {
+                    label: I18n.tr("进程状态", "Process Status", "プロセス状態");
+                    value: process_status_text;
+                    accent: #d7c4ff;
+                }
+
+                DetailRow {
+                    row-height: 118px;
+                    label: I18n.tr("系统检查", "System Check", "システムチェック");
+                    value: system_status_text;
+                    accent: system_status_warning ? #ffb4ab : #9ef0b5;
                 }
             }
         }
