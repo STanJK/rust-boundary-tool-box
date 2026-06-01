@@ -407,8 +407,6 @@ impl AppController {
                 AppMessage::ScanFinished { result, dialog } => {
                     self.ui.set_busy(false);
                     if let Some(path) = result {
-                        self.mode = PathMode::Manual;
-                        self.ui.set_auto_mode(false);
                         self.ui.set_manual_path(path.display().to_string().into());
                         self.ui.set_detected_text(dialog.clone().into());
                         let ready = self.tr("已就绪", "Ready", "準備完了");

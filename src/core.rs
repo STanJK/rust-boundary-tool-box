@@ -325,13 +325,6 @@ impl LaunchMode {
     }
 }
 
-/// 在 UI 中选择的目录发现模式。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PathMode {
-    Auto,
-    Manual,
-}
-
 /// 从一个目标 Binaries\Win64 目录推导出的全部元数据路径。
 #[derive(Debug, Clone)]
 struct MetadataPaths {

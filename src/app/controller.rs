@@ -207,7 +207,6 @@ impl AppController {
         ui.set_install_progress_detail("".into());
         ui.set_install_progress_detail_lines(1);
         ui.set_show_github_proxy_dialog(false);
-        ui.set_auto_mode(true);
         ui.set_has_target(false);
         ui.set_servers_loading(false);
         ui.set_server_status_text(
@@ -277,7 +276,6 @@ impl AppController {
             active_page,
             port_target,
             session_log_file,
-            mode: PathMode::Auto,
             current_target: None,
             drive_model,
             port_model,
@@ -375,18 +373,6 @@ impl AppController {
         }
         {
             let controller = Rc::clone(controller);
-            app.on_auto_mode_clicked(move || {
-                controller.borrow_mut().set_mode(PathMode::Auto);
-            });
-        }
-        {
-            let controller = Rc::clone(controller);
-            app.on_manual_mode_clicked(move || {
-                controller.borrow_mut().set_mode(PathMode::Manual);
-            });
-        }
-        {
-            let controller = Rc::clone(controller);
             app.on_manual_path_changed(move |text| {
                 controller
                     .borrow_mut()
@@ -402,13 +388,7 @@ impl AppController {
         {
             let controller = Rc::clone(controller);
             app.on_redetect_clicked(move || {
-                controller.borrow_mut().refresh_target_from_mode(false);
-            });
-        }
-        {
-            let controller = Rc::clone(controller);
-            app.on_scan_clicked(move || {
-                controller.borrow_mut().open_drive_dialog();
+                controller.borrow_mut().refresh_target_from_detection(false);
             });
         }
         {
@@ -583,13 +563,6 @@ impl AppController {
         }
         {
             let controller = Rc::clone(controller);
-            app.on_toggle_logs_clicked(move || {
-                let current = controller.borrow().ui.get_show_logs();
-                controller.borrow().ui.set_show_logs(!current);
-            });
-        }
-        {
-            let controller = Rc::clone(controller);
             app.on_drive_toggled(move |index, checked| {
                 controller.borrow_mut().toggle_drive(index, checked);
             });
@@ -694,7 +667,7 @@ impl AppController {
     /// 执行初始自动识别和服务器列表刷新。
     pub(super) fn initialize(&mut self) {
         let installing_font = self.start_ui_font_check();
-        self.refresh_target_from_mode(true);
+        self.refresh_target_from_detection(true);
         self.start_refresh_github_proxy_list(false);
         self.start_refresh_servers();
         self.start_system_check();
@@ -712,10 +685,10 @@ impl AppController {
             return;
         }
 
-        if page == 5 && !self.is_admin {
+        if page == 3 && !self.is_admin {
             let locked_page = self.active_page.load(Ordering::Relaxed);
             self.ui
-                .set_page(if locked_page == 5 { 0 } else { locked_page });
+                .set_page(if locked_page == 3 { 0 } else { locked_page });
             self.ui.set_status_text(
                 self.tr(
                     "联机功能需要管理员模式启动",
@@ -729,7 +702,7 @@ impl AppController {
 
         self.active_page.store(page, Ordering::Relaxed);
         self.advance_tutorial_for_page(page);
-        if page == 2 {
+        if page == 1 {
             self.refresh_port_rows_once();
         }
     }

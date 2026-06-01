@@ -23,7 +23,7 @@ use slint::{
 
 use crate::core::{
     APP_VERSION, InstallCancelToken, InstallProgress, InstallerCore, LaunchMode, MONITORED_PORTS,
-    PathMode, PortConflict, PortStatusRow as CorePortStatusRow, SystemCheckReport,
+    PortConflict, PortStatusRow as CorePortStatusRow, SystemCheckReport,
     format_port_conflicts,
 };
 use crate::vnt_platform::{VntEvent, VntLaunchOptions, VntSession};
@@ -165,7 +165,6 @@ struct AppController {
     active_page: Arc<AtomicI32>,
     port_target: Arc<RwLock<Option<PathBuf>>>,
     session_log_file: File,
-    mode: PathMode,
     current_target: Option<PathBuf>,
     // Slint 列表模型在启动时创建一次，后续原地更新，避免 ListView 绑定被替换。
     drive_model: Rc<VecModel<DriveRow>>,
