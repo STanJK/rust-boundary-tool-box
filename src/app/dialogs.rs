@@ -40,6 +40,25 @@ impl AppController {
         self.pending_dialog_action = action;
     }
 
+<<<<<<< Updated upstream
+=======
+    /// 显示带第三操作的确认弹窗，并记录确认后要执行的动作。
+    pub(super) fn show_confirm_dialog_with_tertiary(
+        &mut self,
+        title: &str,
+        text: &str,
+        primary: &str,
+        secondary: &str,
+        tertiary: &str,
+        action: PendingDialogAction,
+    ) {
+        self.show_app_dialog(title, text, primary, secondary, true, false);
+        self.ui.set_app_dialog_tertiary_text(tertiary.into());
+        self.ui.set_app_dialog_has_tertiary(true);
+        self.pending_dialog_action = action;
+    }
+
+>>>>>>> Stashed changes
     /// 显示应用内手动路径输入弹窗。
     pub(super) fn show_path_dialog(&mut self, initial: &str) {
         self.show_app_dialog(
@@ -75,6 +94,11 @@ impl AppController {
             .set_app_dialog_text_lines(estimate_dialog_text_lines(text, DIALOG_TEXT_COLUMNS));
         self.ui.set_app_dialog_primary_text(primary.into());
         self.ui.set_app_dialog_secondary_text(secondary.into());
+<<<<<<< Updated upstream
+=======
+        self.ui.set_app_dialog_tertiary_text("".into());
+        self.ui.set_app_dialog_has_tertiary(false);
+>>>>>>> Stashed changes
         self.ui.set_app_dialog_confirm(confirm);
         self.ui.set_app_dialog_input(false);
         self.ui.set_app_dialog_error(error);
@@ -88,6 +112,11 @@ impl AppController {
         self.ui.set_app_dialog_input(false);
         self.ui.set_app_dialog_error(false);
         self.ui.set_app_dialog_text_lines(1);
+<<<<<<< Updated upstream
+=======
+        self.ui.set_app_dialog_tertiary_text("".into());
+        self.ui.set_app_dialog_has_tertiary(false);
+>>>>>>> Stashed changes
         self.pending_dialog_action = PendingDialogAction::None;
     }
 
@@ -125,6 +154,26 @@ impl AppController {
         self.hide_app_dialog();
     }
 
+<<<<<<< Updated upstream
+=======
+    /// 处理弹窗第三操作；端口占用检测中用于跳过关闭进程直接启动。
+    pub(super) fn handle_dialog_tertiary(&mut self) {
+        let action = std::mem::replace(&mut self.pending_dialog_action, PendingDialogAction::None);
+        match action {
+            PendingDialogAction::LaunchWithConflicts { target, mode, .. } => {
+                self.hide_app_dialog();
+                self.append_log(&format!(
+                    "[{}] 用户选择忽略端口占用，继续启动 {}",
+                    core::now_text(),
+                    mode.display_name()
+                ));
+                self.start_launch_with_conflicts(target, mode, Vec::new());
+            }
+            _ => self.hide_app_dialog(),
+        }
+    }
+
+>>>>>>> Stashed changes
     /// 校验并应用弹窗中输入的手动路径。
     pub(super) fn confirm_manual_path_from_dialog(&mut self) {
         let raw = self.ui.get_app_dialog_input_text().to_string();
@@ -156,8 +205,6 @@ impl AppController {
         match self.core.normalize_selected_path(Path::new(raw.trim())) {
             Ok(path) => {
                 self.hide_app_dialog();
-                self.mode = PathMode::Manual;
-                self.ui.set_auto_mode(false);
                 self.ui.set_manual_path(path.display().to_string().into());
                 self.ui.set_detected_text(
                     self.tr(

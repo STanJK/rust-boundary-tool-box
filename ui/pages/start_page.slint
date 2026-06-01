@@ -1,17 +1,103 @@
+<<<<<<< Updated upstream
 import { LineEdit, ListView, ScrollView } from "std-widgets.slint";
 import { PortRow, ServerRow, VntPeerRow } from "../models.slint";
 import { Action, DetailRow, InfoBox, InputBox, NavTab, OptionSwitch, Panel, TitleBlock, Txt } from "../components.slint";
 import { PortLine, ServerLine, VntPeerLine } from "../rows.slint";
 import { I18n } from "../i18n.slint";
 
+=======
+import { LineEdit } from "std-widgets.slint";
+import { Action, OptionSwitch } from "../components/controls.slint";
+import { Txt } from "../components/foundation.slint";
+import { InputBox } from "../components/inputs.slint";
+import { InfoBox, Panel, TitleBlock } from "../components/surfaces.slint";
+import { I18n } from "../i18n.slint";
+
+// Single fixed language choice, flag-only to save space.
+component LanguageChoice inherits Rectangle {
+    in property <int> code;
+    in property <int> language-mode;
+    in property <image> flag;
+    in property <brush> accent: #62e2c1;
+    callback clicked();
+
+    property <bool> selected: language-mode == code;
+    property <bool> enabled-state: language-mode != code;
+
+    height: 50px;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: selected ? accent : (touch.has-hover ? #54617a : #344056);
+    background: selected ? #10241f : (touch.has-hover ? #1d2531 : #0f131a);
+
+    animate background { duration: 140ms; }
+    animate border-color { duration: 140ms; }
+
+    Image {
+        width: min(parent.width - 18px, 58px);
+        height: 32px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: flag;
+        image-fit: contain;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled-state;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Auto-detect system language option.
+component AutoLanguageChoice inherits Rectangle {
+    in property <int> language-mode;
+    in property <brush> accent: #f6c76d;
+    callback clicked();
+
+    property <bool> selected: language-mode == -1;
+    property <bool> enabled-state: language-mode != -1;
+
+    height: 50px;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: selected ? accent : (touch.has-hover ? #54617a : #344056);
+    background: selected ? #241b10 : (touch.has-hover ? #1d2531 : #0f131a);
+
+    animate background { duration: 140ms; }
+    animate border-color { duration: 140ms; }
+
+    Txt {
+        text: I18n.language-name(-1);
+        color: selected ? #ffe0a3 : #c7d1df;
+        font-size: 13px;
+        font-weight: 800;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: no-wrap;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled-state;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Page 0: launch controls, install/uninstall, path entry, and directory info.
+>>>>>>> Stashed changes
 export component StartPage inherits Rectangle {
     in property <bool> has_target;
     in property <bool> busy;
     in property <bool> is_admin: true;
+<<<<<<< Updated upstream
     in property <bool> auto_mode;
+=======
+    in property <bool> vnt_no_tun: false;
+    in-out property <bool> launch_pve_server: false;
+>>>>>>> Stashed changes
     in property <string> status_text;
-    in property <string> target_text;
+    in property <string> manual_path;
     in property <string> detected_text;
+<<<<<<< Updated upstream
     callback launch_pvp_clicked();
     callback launch_pve_clicked();
     callback install_clicked();
@@ -30,11 +116,37 @@ export component StartPage inherits Rectangle {
                 radius: 26px;
                 fill: #172032;
                 stroke: #344056;
+=======
+    in property <string> target_text;
+    in property <int> language;
+    in property <int> language_mode;
+    callback launch_client_clicked();
+    callback launch_pve_server_changed(value: bool);
+    callback install_clicked();
+    callback uninstall_clicked();
+    callback browse_clicked();
+    callback redetect_clicked();
+    callback manual_path_changed(text: string);
+    callback language_changed(language: int);
+    HorizontalLayout {
+        width: parent.width;
+        height: parent.height;
+        spacing: 16px;
+
+        // Left panel — launch controls & install/uninstall
+        Panel {
+            width: 470px;
+            vertical-stretch: 1;
+            radius: 26px;
+            fill: #172032;
+            stroke: #344056;
+>>>>>>> Stashed changes
 
                 VerticalLayout {
                     padding: 28px;
                     spacing: 20px;
 
+<<<<<<< Updated upstream
                     TitleBlock {
                         title: I18n.tr("启动模式", "Launch Mode", "起動モード");
                         sub: has_target
@@ -140,8 +252,180 @@ export component StartPage inherits Rectangle {
                             clicked => { root.scan_clicked(); }
                         }
                     }
+=======
+                TitleBlock {
+                    title: I18n.tr("启动模式", "Launch Mode", "起動モード");
+                    sub: has_target
+                        ? I18n.tr("选择客户端启动方式", "Choose how the client starts", "クライアントの起動方式を選択")
+                        : I18n.tr("先完成目录识别后再启动", "Resolve the game path before launching", "起動前にゲームパスを設定してください");
+                }
+
+                Action {
+                    label: I18n.tr("启动客户端", "Launch Client", "クライアント起動");
+                    sub: launch_pve_server
+                        ? (vnt_no_tun
+                            ? I18n.tr("无网卡模式不能同时启动服务端", "Server launch is unavailable in no-adapter mode", "アダプターなしではサーバー同時起動不可")
+                            : I18n.tr("同时启动 PVE 服务端", "Also launch the PVE server", "PVE サーバーも同時起動"))
+                        : I18n.tr("只启动游戏客户端", "Client only", "クライアントのみ");
+                    primary: true;
+                    enabled: has_target && !busy && !(launch_pve_server && vnt_no_tun);
+                    accent: #62e2c1;
+                    clicked => { root.launch_client_clicked(); }
+                }
+
+                OptionSwitch {
+                    checked: root.launch_pve_server;
+                    enabled: !busy;
+                    on-label: I18n.tr("同时启动 PVE 服务端", "Also launch the PVE server", "PVE サーバーも同時起動");
+                    off-label: I18n.tr("同时启动 PVE 服务端", "Also launch the PVE server", "PVE サーバーも同時起動");
+                    sub: root.launch_pve_server
+                        ? (vnt_no_tun
+                            ? I18n.tr("请切换到网卡模式后使用", "Switch to adapter mode first", "アダプターモードに切替後に使用")
+                            : I18n.tr("开启：客户端 + 本机服务端", "On: client + local server", "オン: クライアント + ローカルサーバー"))
+                        : I18n.tr("关闭：只启动客户端", "Off: client only", "オフ: クライアントのみ");
+                    toggled(value) => {
+                        root.launch_pve_server = value;
+                        root.launch_pve_server_changed(value);
+                    }
+                }
+
+                Action {
+                    horizontal-stretch: 1;
+                    label: I18n.tr("安装", "Install", "インストール");
+                    sub: I18n.tr("写入社区服文件", "Write community server files", "コミュニティサーバーファイルを書き込み");
+                    enabled: has_target && !busy && is_admin;
+                    accent: #9ef0b5;
+                    clicked => { root.install_clicked(); }
+                }
+
+                Action {
+                    horizontal-stretch: 1;
+                    label: I18n.tr("卸载", "Uninstall", "アンインストール");
+                    sub: I18n.tr("移除已安装文件", "Remove installed files", "インストール済みファイルを削除");
+                    enabled: has_target && !busy && is_admin;
+                    accent: #ffb4ab;
+                    clicked => { root.uninstall_clicked(); }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 1px;
+                    background: #344056;
+                }
+
+                HorizontalLayout {
+                    height: 50px;
+                    spacing: 10px;
+
+                    AutoLanguageChoice {
+                        horizontal-stretch: 1;
+                        language-mode: root.language_mode;
+                        clicked => { root.language_changed(-1); }
+                    }
+
+                    LanguageChoice {
+                        horizontal-stretch: 1;
+                        code: 0;
+                        language-mode: root.language_mode;
+                        flag: @image-url("../assets/flag-cn.svg");
+                        accent: #d7c4ff;
+                        clicked => { root.language_changed(0); }
+                    }
+
+                    LanguageChoice {
+                        horizontal-stretch: 1;
+                        code: 1;
+                        language-mode: root.language_mode;
+                        flag: @image-url("../assets/flag-us.svg");
+                        accent: #a8d8ff;
+                        clicked => { root.language_changed(1); }
+                    }
+
+                    LanguageChoice {
+                        horizontal-stretch: 1;
+                        code: 2;
+                        language-mode: root.language_mode;
+                        flag: @image-url("../assets/flag-jp.svg");
+                        accent: #9ef0b5;
+                        clicked => { root.language_changed(2); }
+                    }
+                }
+            }
+        }
+
+        // Right panel — path entry + directory info
+        Panel {
+            horizontal-stretch: 1;
+            vertical-stretch: 1;
+            radius: 26px;
+
+            VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+
+                TitleBlock {
+                    title: I18n.tr("游戏路径", "Game Path", "ゲームパス");
+                    sub: I18n.tr("输入目录路径后浏览，或重新检测", "Enter or browse the game path, or detect again", "パスを入力するか参照し、再検出も可能です");
+                }
+
+                InputBox {
+                    enabled: !busy;
+
+                    LineEdit {
+                        x: 14px;
+                        y: 8px;
+                        width: parent.width - 28px;
+                        height: parent.height - 16px;
+                        text: manual_path;
+                        enabled: !busy;
+                        placeholder-text: I18n.tr("游戏根目录", "Folder Path", "ゲームルート");
+                        font-family: "Maple Mono CN";
+                        font-size: 14px;
+                        edited(text) => { root.manual_path_changed(text); }
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 54px;
+                    spacing: 12px;
+
+                    Action {
+                        width: 150px;
+                        label: I18n.tr("浏览", "Browse", "参照");
+                        sub: I18n.tr("打开", "OPEN", "開く");
+                        enabled: !busy;
+                        accent: #62e2c1;
+                        clicked => { root.browse_clicked(); }
+                    }
+
+                    Action {
+                        width: 150px;
+                        label: I18n.tr("重新检测", "Detect Again", "再検出");
+                        sub: I18n.tr("刷新自动识别结果", "Refresh detection", "自動検出結果を更新");
+                        enabled: !busy;
+                        accent: #a8d8ff;
+                        clicked => { root.redetect_clicked(); }
+                    }
+
+                    Rectangle { horizontal-stretch: 1; background: #00000000; }
+                }
+
+                InfoBox {
+                    horizontal-stretch: 1;
+                    box-height: 120px;
+                    label: I18n.tr("检测结果", "DETECTED", "検出結果");
+                    value: detected_text;
+                    accent: #a8d8ff;
+                }
+
+                InfoBox {
+                    horizontal-stretch: 1;
+                    box-height: 120px;
+                    label: I18n.tr("目标", "TARGET", "対象");
+                    value: target_text;
+                    accent: has_target ? #9ef0b5 : #f6c76d;
+>>>>>>> Stashed changes
                 }
             }
         }
 }
-

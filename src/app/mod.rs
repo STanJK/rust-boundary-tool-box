@@ -22,7 +22,7 @@ use slint::{
 
 use crate::core::{
     APP_VERSION, InstallCancelToken, InstallProgress, InstallerCore, LaunchMode, MONITORED_PORTS,
-    PathMode, PortConflict, PortStatusRow as CorePortStatusRow, SystemCheckReport,
+    PortConflict, PortStatusRow as CorePortStatusRow, SystemCheckReport,
     format_port_conflicts,
 };
 use crate::vnt_platform::{VntEvent, VntLaunchOptions, VntSession};
@@ -154,7 +154,6 @@ struct AppController {
     active_page: Arc<AtomicI32>,
     port_target: Arc<RwLock<Option<PathBuf>>>,
     session_log_file: File,
-    mode: PathMode,
     current_target: Option<PathBuf>,
     drive_model: Rc<VecModel<DriveRow>>,
     port_model: Rc<VecModel<PortRow>>,

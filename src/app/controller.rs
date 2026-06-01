@@ -197,6 +197,7 @@ impl AppController {
             i18n::tr(language, "任务进度", "Task Progress", "タスク進捗").into(),
         );
         ui.set_install_progress_value(0.0);
+<<<<<<< Updated upstream
         ui.set_install_progress_percent("0%".into());
         ui.set_install_progress_title("".into());
         ui.set_install_progress_detail("".into());
@@ -274,10 +275,94 @@ impl AppController {
             github_proxy_model,
             vnt_server_option_model,
             vnt_server_model,
+=======
+        ui.set_install_progress_percent("0%".into());
+        ui.set_install_progress_title("".into());
+        ui.set_install_progress_detail("".into());
+        ui.set_install_progress_detail_lines(1);
+        ui.set_show_github_proxy_dialog(false);
+        ui.set_has_target(false);
+        ui.set_servers_loading(false);
+        ui.set_server_status_text(
+            i18n::tr(
+                language,
+                "服务器列表：未刷新",
+                "Server list: not refreshed",
+                "サーバー一覧: 未更新",
+            )
+            .into(),
+        );
+        ui.set_update_checking(false);
+        ui.set_update_status_text(
+            i18n::tr(
+                language,
+                "更新：未检查",
+                "Update: not checked",
+                "更新: 未確認",
+            )
+            .into(),
+        );
+        ui.set_github_proxy_text(github_proxy_prefix.into());
+        ui.set_network_proxy_text(network_proxy_url.into());
+        ui.set_github_proxy_loading(false);
+        ui.set_github_proxy_status_text(
+            i18n::tr(
+                language,
+                "代理列表：未刷新",
+                "Proxy list: not refreshed",
+                "プロキシ一覧: 未更新",
+            )
+            .into(),
+        );
+        ui.set_show_drive_dialog(false);
+        ui.set_show_app_dialog(false);
+        ui.set_show_vnt_host_dialog(false);
+        ui.set_app_dialog_confirm(false);
+        ui.set_app_dialog_input(false);
+        ui.set_app_dialog_error(false);
+        ui.set_app_dialog_text_lines(1);
+        ui.set_app_dialog_title("".into());
+        ui.set_app_dialog_text("".into());
+        ui.set_app_dialog_input_text("".into());
+        ui.set_app_dialog_primary_text(i18n::tr(language, "确定", "OK", "OK").into());
+        ui.set_app_dialog_secondary_text(i18n::tr(language, "取消", "Cancel", "キャンセル").into());
+        ui.set_app_dialog_tertiary_text("".into());
+        ui.set_app_dialog_has_tertiary(false);
+        ui.set_vnt_server_text(vnt_prefs.server_text.into());
+        ui.set_vnt_new_server_text("".into());
+        ui.set_vnt_username(vnt_prefs.username.into());
+        ui.set_vnt_network_code(vnt_prefs.network_code.into());
+        ui.set_vnt_password(vnt_prefs.password.into());
+        ui.set_vnt_no_tun(vnt_prefs.no_tun);
+        ui.set_vnt_no_punch(vnt_prefs.no_punch);
+        ui.set_vnt_compress(vnt_prefs.compress);
+        ui.set_vnt_rtx(vnt_prefs.rtx);
+        ui.set_vnt_busy(false);
+        ui.set_vnt_running(false);
+        apply_vnt_idle_to_ui(&ui, language);
+
+        let controller = Rc::new(RefCell::new(Self {
+            ui,
+            core,
+            tx,
+            rx,
+            stop_background: Arc::new(AtomicBool::new(false)),
+            active_page,
+            port_target,
+            session_log_file,
+            current_target: None,
+            drive_model,
+            port_model,
+            server_model,
+            github_proxy_model,
+            vnt_server_option_model,
+            vnt_server_model,
+>>>>>>> Stashed changes
             vnt_peer_model,
             vnt_session: None,
             system_report: None,
             app_prefs,
+<<<<<<< Updated upstream
             is_admin,
             install_cancel: None,
             pending_dialog_action: PendingDialogAction::None,
@@ -531,6 +616,323 @@ impl AppController {
                 controller.borrow_mut().handle_dialog_secondary();
             });
         }
+=======
+            is_admin,
+            install_cancel: None,
+            auto_select_github_proxy_after_refresh: false,
+            pending_dialog_action: PendingDialogAction::None,
+        }));
+        controller.borrow().initialize_tutorial_state();
+
+        // 端口监控会立即启动；目标目录相关检查只在用户执行诊断操作时运行。
+        spawn_port_thread(
+            controller.borrow().core.clone(),
+            controller.borrow().tx.clone(),
+            controller.borrow().stop_background.clone(),
+            controller.borrow().active_page.clone(),
+            controller.borrow().port_target.clone(),
+        );
+        Ok(controller)
+    }
+
+    /// 将所有 Slint 回调绑定到控制器。
+    pub(super) fn bind_callbacks(controller: &Rc<RefCell<Self>>) {
+        let app = controller.borrow().ui.clone_strong();
+
+        {
+            let controller = Rc::clone(controller);
+            app.on_page_changed(move |page| {
+                controller.borrow_mut().on_page_changed(page);
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_language_changed(move |language| {
+                controller.borrow_mut().set_language(language);
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_github_proxy_changed(move |proxy| {
+                controller
+                    .borrow_mut()
+                    .set_github_proxy_prefix(proxy.to_string());
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_network_proxy_changed(move |proxy| {
+                controller
+                    .borrow_mut()
+                    .set_network_proxy_url(proxy.to_string());
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_open_github_proxy_dialog_clicked(move || {
+                let controller = controller.borrow_mut();
+                controller.ui.set_show_github_proxy_dialog(true);
+                if controller.ui.get_tutorial_active() && controller.ui.get_tutorial_step() == 2 {
+                    controller.ui.set_tutorial_step(3);
+                }
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_github_proxy_selected(move |proxy| {
+                controller
+                    .borrow_mut()
+                    .select_github_proxy_from_dialog(proxy.to_string());
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_github_proxy_dialog_cancelled(move || {
+                controller.borrow().ui.set_show_github_proxy_dialog(false);
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_refresh_github_proxies_clicked(move || {
+                controller
+                    .borrow_mut()
+                    .start_refresh_github_proxy_list(false);
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_manual_path_changed(move |text| {
+                controller
+                    .borrow_mut()
+                    .on_manual_path_changed(text.to_string());
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_browse_clicked(move || {
+                controller.borrow_mut().browse_path();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_redetect_clicked(move || {
+                controller.borrow_mut().refresh_target_from_detection(false);
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_install_clicked(move || {
+                controller.borrow_mut().start_install();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_install_progress_closed(move || {
+                let controller = controller.borrow();
+                if !controller.ui.get_busy() {
+                    controller.ui.set_install_progress_visible(false);
+                }
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_install_progress_cancelled(move || {
+                controller.borrow_mut().cancel_install();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_tutorial_target_clicked(move |step| {
+                controller.borrow_mut().handle_tutorial_target_clicked(step);
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_tutorial_next_clicked(move || {
+                controller.borrow_mut().handle_tutorial_next_clicked();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_tutorial_skip_clicked(move || {
+                controller.borrow_mut().handle_tutorial_skip_clicked();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_tutorial_finish_clicked(move || {
+                controller.borrow_mut().handle_tutorial_finish_clicked();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_uninstall_clicked(move || {
+                controller.borrow_mut().start_uninstall();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_launch_client_clicked(move || {
+                let mode = if controller.borrow().ui.get_launch_pve_server() {
+                    LaunchMode::Pve
+                } else {
+                    LaunchMode::Pvp
+                };
+                controller.borrow_mut().start_launch(mode);
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_launch_pve_server_changed(move |enabled| {
+                let mut controller = controller.borrow_mut();
+                controller.app_prefs.launch_pve_server = enabled;
+                controller.save_app_prefs();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_detect_processes_clicked(move || {
+                controller.borrow_mut().start_detect_processes();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_stop_processes_clicked(move || {
+                controller.borrow_mut().start_stop_processes();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_stop_port_process_clicked(move |protocol, port, pid| {
+                controller
+                    .borrow_mut()
+                    .start_stop_port_process(protocol.to_string(), port, pid);
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_open_logs_clicked(move || {
+                controller.borrow().open_logs_dir();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_check_updates_clicked(move || {
+                controller.borrow_mut().start_update_check(false);
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_refresh_servers_clicked(move || {
+                controller.borrow_mut().start_refresh_servers();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_copy_server_address_clicked(move |address| {
+                controller
+                    .borrow_mut()
+                    .copy_server_address(address.to_string());
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_vnt_start_clicked(move || {
+                controller.borrow_mut().start_vnt();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_vnt_stop_clicked(move || {
+                controller.borrow_mut().stop_vnt();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_vnt_refresh_clicked(move || {
+                controller.borrow_mut().refresh_vnt_status_hint();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_vnt_add_server_clicked(move |address| {
+                controller
+                    .borrow_mut()
+                    .add_vnt_server_option(address.to_string());
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_vnt_join_peer_clicked(move |address| {
+                controller
+                    .borrow_mut()
+                    .start_join_vnt_peer(address.to_string());
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_vnt_host_selected(move |address| {
+                controller
+                    .borrow_mut()
+                    .select_vnt_mapping_host(address.to_string());
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_vnt_host_cancelled(move || {
+                controller.borrow_mut().cancel_vnt_host_selection();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_vnt_settings_changed(move || {
+                controller.borrow_mut().save_app_prefs();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_toggle_logs_clicked(move || {
+                let current = controller.borrow().ui.get_show_logs();
+                controller.borrow().ui.set_show_logs(!current);
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_drive_toggled(move |index, checked| {
+                controller.borrow_mut().toggle_drive(index, checked);
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_drive_confirmed(move || {
+                controller.borrow_mut().start_drive_scan();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_drive_cancelled(move || {
+                controller.borrow().ui.set_show_drive_dialog(false);
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_app_dialog_primary(move || {
+                controller.borrow_mut().handle_dialog_primary();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_app_dialog_secondary(move || {
+                controller.borrow_mut().handle_dialog_secondary();
+            });
+        }
+        {
+            let controller = Rc::clone(controller);
+            app.on_app_dialog_tertiary(move || {
+                controller.borrow_mut().handle_dialog_tertiary();
+            });
+        }
+>>>>>>> Stashed changes
         {
             let controller = Rc::clone(controller);
             let app = controller.borrow().ui.clone_strong();
@@ -573,6 +975,7 @@ impl AppController {
                 }
             });
         }
+<<<<<<< Updated upstream
     }
 
     /// 启动 UI 线程定时器，用于拉取 channel 消息和驱动忙碌动画。
@@ -604,11 +1007,45 @@ impl AppController {
         let installing_font = self.start_ui_font_check();
         self.refresh_target_from_mode(true);
         self.start_refresh_github_proxy_list();
+=======
+    }
+
+    /// 启动 UI 线程定时器，用于拉取 channel 消息和驱动忙碌动画。
+    pub(super) fn start_background_timers(controller: &Rc<RefCell<Self>>) {
+        let log_controller = Rc::clone(controller);
+        let log_timer = Timer::default();
+        // 因为 Slint UI 对象不是 Send，所以工作线程只入队消息；
+        // 该定时器在 UI 线程应用这些消息。
+        log_timer.start(TimerMode::Repeated, Duration::from_millis(100), move || {
+            log_controller.borrow_mut().drain_messages();
+        });
+        std::mem::forget(log_timer);
+
+        let pulse_controller = Rc::clone(controller);
+        let pulse_timer = Timer::default();
+        pulse_timer.start(TimerMode::Repeated, Duration::from_millis(650), move || {
+            let ui = &pulse_controller.borrow().ui;
+            if ui.get_busy() {
+                ui.set_pulse(!ui.get_pulse());
+            } else if ui.get_pulse() {
+                ui.set_pulse(false);
+            }
+        });
+        std::mem::forget(pulse_timer);
+    }
+
+    /// 执行初始自动识别和服务器列表刷新。
+    pub(super) fn initialize(&mut self) {
+        let installing_font = self.start_ui_font_check();
+        self.refresh_target_from_detection(true);
+        self.start_refresh_github_proxy_list(false);
+>>>>>>> Stashed changes
         self.start_refresh_servers();
         self.start_system_check();
         if !installing_font {
             self.start_update_check(true);
         }
+<<<<<<< Updated upstream
     }
 
     pub(super) fn on_page_changed(&mut self, page: i32) {
@@ -645,3 +1082,57 @@ impl AppController {
         }
     }
 }
+=======
+    }
+
+    pub(super) fn on_page_changed(&mut self, page: i32) {
+        if self.ui.get_busy() {
+            let locked_page = self.active_page.load(Ordering::Relaxed);
+            if page != locked_page {
+                self.ui.set_page(locked_page);
+            }
+            return;
+        }
+
+        if page == 4 && !self.is_admin {
+            let locked_page = self.active_page.load(Ordering::Relaxed);
+            self.ui
+                .set_page(if locked_page == 4 { 0 } else { locked_page });
+            self.ui.set_status_text(
+                self.tr(
+                    "联机功能需要管理员模式启动",
+                    "Network requires administrator mode",
+                    "ネットワーク機能には管理者モードが必要です",
+                )
+                .into(),
+            );
+            return;
+        }
+
+        self.active_page.store(page, Ordering::Relaxed);
+        self.advance_tutorial_for_page(page);
+        if page == 1 {
+            self.refresh_port_rows_once();
+        }
+    }
+
+    fn refresh_port_rows_once(&self) {
+        let core = self.core.clone();
+        let tx = self.tx.clone();
+        let target = self.port_target.read().ok().and_then(|guard| guard.clone());
+        thread::spawn(move || {
+            if let Ok(rows) = core.port_status_rows_for_target(target.as_deref()) {
+                let _ = tx.send(AppMessage::PortRows(rows));
+            }
+        });
+    }
+
+    /// 在 UI 退出前停止后台会话。
+    pub(super) fn shutdown(&mut self) {
+        self.save_app_prefs();
+        if let Some(session) = self.vnt_session.as_mut() {
+            session.stop();
+        }
+    }
+}
+>>>>>>> Stashed changes

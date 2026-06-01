@@ -21,7 +21,7 @@ pub(super) fn spawn_port_thread(
 ) {
     thread::spawn(move || {
         while !stop.load(Ordering::Relaxed) {
-            if active_page.load(Ordering::Relaxed) == 2 {
+            if active_page.load(Ordering::Relaxed) == 1 {
                 let target_path = target.read().ok().and_then(|guard| guard.clone());
                 if let Ok(rows) = core.port_status_rows_for_target(target_path.as_deref()) {
                     let _ = tx.send(AppMessage::PortRows(rows));

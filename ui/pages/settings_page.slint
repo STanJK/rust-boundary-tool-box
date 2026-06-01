@@ -98,6 +98,7 @@ component AutoLanguageChoice inherits Rectangle {
 }
 
 export component SettingsPage inherits Rectangle {
+<<<<<<< Updated upstream
     in property <bool> busy;
     in property <bool> has_target;
     in property <string> status_text;
@@ -110,10 +111,20 @@ export component SettingsPage inherits Rectangle {
     in property <string> update_status_text;
     in-out property <string> github_proxy_text;
     in property <bool> github_proxy_loading;
+=======
+    in property <bool> busy;
+    in property <bool> has_target;
+    in property <bool> update_checking;
+    in property <string> update_status_text;
+    in-out property <string> github_proxy_text;
+    in-out property <string> network_proxy_text;
+    in property <bool> github_proxy_loading;
+>>>>>>> Stashed changes
     in property <string> github_proxy_status_text;
     in property <int> language;
     in property <int> language_mode;
     callback open_logs_clicked();
+<<<<<<< Updated upstream
     callback check_updates_clicked();
     callback github_proxy_changed(proxy: string);
     callback open_github_proxy_dialog_clicked();
@@ -131,6 +142,25 @@ export component SettingsPage inherits Rectangle {
             vertical-stretch: 1;
             radius: 26px;
 
+=======
+    callback check_updates_clicked();
+    callback github_proxy_changed(proxy: string);
+    callback network_proxy_changed(proxy: string);
+    callback open_github_proxy_dialog_clicked();
+    callback refresh_github_proxies_clicked();
+    callback language_changed(language: int);
+
+    HorizontalLayout {
+        width: parent.width;
+        height: parent.height;
+        spacing: 16px;
+
+        Panel {
+            width: 360px;
+            vertical-stretch: 1;
+            radius: 26px;
+
+>>>>>>> Stashed changes
             ScrollView {
                 width: parent.width;
                 height: parent.height;
@@ -251,65 +281,18 @@ export component SettingsPage inherits Rectangle {
             vertical-stretch: 1;
             radius: 26px;
 
-            ScrollView {
-                width: parent.width;
-                height: parent.height;
-                viewport-width: self.width;
-                viewport-height: state-form.height;
+            VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
 
-                state-form := Rectangle {
-                    width: parent.width - 14px;
-                    height: max(690px, parent.height);
+                TitleBlock {
+                    title: I18n.tr("更多设置", "More Settings", "その他設定");
+                    sub: I18n.tr("即将推出", "Coming soon", "近日登場");
+                }
+
+                Rectangle {
+                    vertical-stretch: 1;
                     background: #00000000;
-
-                    VerticalLayout {
-                        width: parent.width;
-                        height: parent.height;
-                        padding: 24px;
-                        spacing: 16px;
-
-                        TitleBlock {
-                            title: I18n.tr("详细状态", "Detailed Status", "詳細状態");
-                            sub: I18n.tr("当前目标、进程、系统与服务状态", "Target, process, system, and service state", "対象、プロセス、システム、サービス状態");
-                        }
-
-                        DetailRow {
-                            label: I18n.tr("操作状态", "Action Status", "操作状態");
-                            value: status_text;
-                            accent: busy ? #ffb4ab : #9ef0b5;
-                        }
-
-                        DetailRow {
-                            label: I18n.tr("目标目录", "Target Path", "対象パス");
-                            value: has_target ? target_text : I18n.tr("未锁定游戏根目录", "Game root is not locked", "ゲームルート未設定");
-                            accent: has_target ? #9ef0b5 : #f6c76d;
-                        }
-
-                        DetailRow {
-                            label: I18n.tr("进程状态", "Process Status", "プロセス状態");
-                            value: process_status_text;
-                            accent: #d7c4ff;
-                        }
-
-                        DetailRow {
-                            row-height: 118px;
-                            label: I18n.tr("系统检查", "System Check", "システムチェック");
-                            value: system_status_text;
-                            accent: system_status_warning ? #ffb4ab : #9ef0b5;
-                        }
-
-                        DetailRow {
-                            label: I18n.tr("更新状态", "Update Status", "更新状態");
-                            value: update_status_text;
-                            accent: update_checking ? #f6c76d : #62e2c1;
-                        }
-
-                        DetailRow {
-                            label: I18n.tr("服务器列表", "Server List", "サーバー一覧");
-                            value: server_status_text;
-                            accent: #a8d8ff;
-                        }
-                    }
                 }
             }
         }
